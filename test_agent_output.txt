@@ -1,0 +1,81 @@
+================================================================================
+TIMESTAMP:       2026-11-27 15:02:17
+AGENT ROLE:      MockTestAgent
+MODEL:           gemma4:26b
+OLLAMA URL:      http://localhost:11434/api/chat
+JSON ENFORCED:   True
+--------------------------------------------------------------------------------
+SYSTEM PROMPT:
+You are a specialized diagnostic and test agent in the ExtendedMCPSIM system.
+Your role is to evaluate inputs, verify system behaviors, and perform self-tests.
+Unless instructed otherwise, you must always respond in valid JSON format with keys: 'status' (e.g. 'success' | 'failed'), 'details', and 'output'.
+--------------------------------------------------------------------------------
+USER PROMPT:
+Perform a connectivity self-test. Return a JSON object with: {"status": "ok", "agent": "MockTestAgent", "model": "gemma4:26b"}
+--------------------------------------------------------------------------------
+OUTPUT / RESPONSE:
+{
+  "status": "ok",
+  "agent": "MockTestAgent",
+  "model": "gemma4:26b",
+  "details": "Mock transport test succeeded"
+}
+================================================================================
+
+================================================================================
+TIMESTAMP:       2026-11-27 15:02:17
+AGENT ROLE:      MockTestAgent
+MODEL:           gemma4:26b
+OLLAMA URL:      http://localhost:11434/api/chat
+JSON ENFORCED:   True
+--------------------------------------------------------------------------------
+SYSTEM PROMPT:
+You are a specialized diagnostic and test agent in the ExtendedMCPSIM system.
+Your role is to evaluate inputs, verify system behaviors, and perform self-tests.
+Unless instructed otherwise, you must always respond in valid JSON format with keys: 'status' (e.g. 'success' | 'failed'), 'details', and 'output'.
+--------------------------------------------------------------------------------
+USER PROMPT:
+Run diagnostic check 'connection_health'.
+Input Payload: {"timeout": 30, "retries": 3}
+Analyze the payload and return a JSON object with:
+- status: 'passed' or 'failed'
+- test_name: name of the test
+- observations: brief summary of findings
+- metrics: any numeric or status metrics evaluated
+--------------------------------------------------------------------------------
+OUTPUT / RESPONSE:
+{
+  "status": "ok",
+  "agent": "MockTestAgent",
+  "model": "gemma4:26b",
+  "details": "Mock transport test succeeded"
+}
+================================================================================
+
+================================================================================
+TIMESTAMP:       2026-11-27 15:02:24
+AGENT ROLE:      TestAgent
+MODEL:           gemma4:26b
+OLLAMA URL:      http://localhost:11434/api/chat
+JSON ENFORCED:   True
+--------------------------------------------------------------------------------
+SYSTEM PROMPT:
+You are a specialized diagnostic and test agent in the ExtendedMCPSIM system.
+Your role is to evaluate inputs, verify system behaviors, and perform self-tests.
+Unless instructed otherwise, you must always respond in valid JSON format with keys: 'status' (e.g. 'success' | 'failed'), 'details', and 'output'.
+--------------------------------------------------------------------------------
+USER PROMPT:
+Perform a connectivity self-test. Return a JSON object with: {"status": "ok", "agent": "TestAgent", "model": "gemma4:26b"}
+--------------------------------------------------------------------------------
+OUTPUT / RESPONSE:
+{
+  "status": "success",
+  "details": "Connectivity self-test completed successfully.",
+  "output": {
+    "status": "ok",
+    "agent": "TestAgent",
+    "model": "gemma4:26b"
+  }
+}
+================================================================================
+
