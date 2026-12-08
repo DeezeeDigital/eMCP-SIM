@@ -10,6 +10,11 @@ __all__ = [
     "MechanicalInsightAgent",
     "ErrorDiagnosisAgent",
     "InputRewriteAgent",
+    "AirspaceClarifierAgent",
+    "VehicleClarifierAgent",
+    "MissionClarifierAgent",
+    "SynthesisAggregatorAgent",
+    "PathGenerationAgent",
 ]
 
 
@@ -35,4 +40,19 @@ def __getattr__(name: str):
     elif name == "InputRewriteAgent":
         from agents.mcp_sim.agent_input_rewrite import InputRewriteAgent
         return InputRewriteAgent
+    elif name == "AirspaceClarifierAgent":
+        from agents.emcp_sim.agent_airspace_clarifier import AirspaceClarifierAgent
+        return AirspaceClarifierAgent
+    elif name == "VehicleClarifierAgent":
+        from agents.emcp_sim.agent_vehicle_clarifier import VehicleClarifierAgent
+        return VehicleClarifierAgent
+    elif name == "MissionClarifierAgent":
+        from agents.emcp_sim.agent_mission_clarifier import MissionClarifierAgent
+        return MissionClarifierAgent
+    elif name == "SynthesisAggregatorAgent":
+        from agents.emcp_sim.agent_synthesis_aggregator import SynthesisAggregatorAgent
+        return SynthesisAggregatorAgent
+    elif name == "PathGenerationAgent":
+        from agents.emcp_sim.agent_path_generation import PathGenerationAgent
+        return PathGenerationAgent
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

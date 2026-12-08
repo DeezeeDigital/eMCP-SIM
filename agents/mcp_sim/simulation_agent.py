@@ -423,6 +423,9 @@ class UAVSimulationAgent(BaseAgent):
 
         buffer_distance = float(config["buffer_distance"])
         trajectory_type = config["trajectory_type"].strip().lower()
+        trajectory_params = config.get("trajectory_params")
+        if not isinstance(trajectory_params, dict):
+            trajectory_params = None
 
         return UAVSimulation(
             waypoints=waypoints,
@@ -434,6 +437,7 @@ class UAVSimulationAgent(BaseAgent):
             search_area=search_area,
             buffer_distance=buffer_distance,
             trajectory_type=trajectory_type,
+            trajectory_params=trajectory_params,
         )
 
     def execute_simulation(

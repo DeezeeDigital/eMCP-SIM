@@ -41,6 +41,12 @@ PASS_TEXT = colors.HexColor("#166534")
 FAIL_BG = colors.HexColor("#FEE2E2")
 FAIL_BORDER = colors.HexColor("#FCA5A5")
 FAIL_TEXT = colors.HexColor("#991B1B")
+EMCP_BG = colors.HexColor("#E0E7FF")
+EMCP_BORDER = colors.HexColor("#6366F1")
+EMCP_TEXT = colors.HexColor("#312E81")
+MCP_BG = colors.HexColor("#E2E8F0")
+MCP_BORDER = colors.HexColor("#64748B")
+MCP_TEXT = colors.HexColor("#1E293B")
 TABLE_ALT_BG = colors.HexColor("#F8FAFC")
 
 
@@ -186,6 +192,9 @@ def _generate_tactical_2d_map(
                 )
                 for wp in waypoints
             ]
+            traj_params = sim_config.get("trajectory_params")
+            if not isinstance(traj_params, dict):
+                traj_params = None
             sim = UAVSimulation(
                 waypoints=sim_wps,
                 terrain=dem,
@@ -193,6 +202,7 @@ def _generate_tactical_2d_map(
                 geofence=geofence,
                 buffer_distance=buffer_dist,
                 trajectory_type=traj_type if traj_type in ("bspline", "dubins") else "bspline",
+                trajectory_params=traj_params,
             )
             traj = sim.build_trajectory()
             samples = traj.sample_temporal(dt=0.05)
@@ -443,6 +453,28 @@ def compile_mechanical_insight_pdf(
     sc_id = pipeline_data.get("scenario_id")
     sc_title = _clean_text(pipeline_data.get("title"), "Autonomous UAV Mission")
     model_name = _clean_text(pipeline_data.get("model_name"), "gemma4:26b")
+    raw_arch = pipeline_data.get("pipeline_architecture")
+    if raw_arch:
+        arch_norm = str(raw_arch).strip()
+        if arch_norm.lower().replace("-", "_") == "emcp_sim":
+            arch_label = "eMCP-SIM"
+        elif arch_norm.lower().replace("-", "_") == "mcp_sim":
+            arch_label = "MCP-SIM"
+        else:
+            arch_label = arch_norm
+    elif any(
+        k in pipeline_data
+        for k in (
+            "stage_1a_airspace_clarification",
+            "stage_1b_vehicle_clarification",
+            "stage_1c_mission_clarification",
+            "stage_1d_synthesized_mission",
+        )
+    ) or "path_segments" in (pipeline_data.get("stage_2_simulation_parameters") or {}):
+        arch_label = "eMCP-SIM"
+    else:
+        arch_label = "MCP-SIM"
+    is_emcp = arch_label.lower().replace("-", "_") == "emcp_sim"
     raw_prompt = _clean_text(
         pipeline_data.get("raw_prompt") or pipeline_data.get("mission_input"),
         "Mission directive not recorded.",
@@ -487,7 +519,7 @@ def compile_mechanical_insight_pdf(
 
         page_w, page_h = landscape(A4)  # 841.89 x 595.28 pt
         c = canvas.Canvas(str(out_file), pagesize=(page_w, page_h))
-        c.setTitle(f"Autonomous UAV Flight & Mission Report - {sc_title}")
+        c.setTitle(f"[{arch_label}] Autonomous UAV Flight & Mission Report - {sc_title}")
         c.setAuthor("ExtendedMCPSIM Mechanical Insight Agent")
 
         # =====================================================================
@@ -560,12 +592,12 @@ def compile_mechanical_insight_pdf(
         main_w = page_w - main_x - 24.0
 
         c.setFillColor(NAVY_DARK)
-        c.setFont("Helvetica-Bold", 19.5)
+        c.setFont("Helvetica-Bold", 17.0)
         c.drawString(main_x, page_h - 36, "Autonomous UAV Flight & Mission Report")
 
         c.setFillColor(TEXT_MUTED)
         c.setFont("Helvetica-Oblique", 10.0)
-        subtitle_str = f"Multi-Agent Mechanical Insight & Flight Analytics"
+        subtitle_str = f"{arch_label} Multi-Agent Mechanical Insight & Flight Analytics"
         if sc_id is not None:
             subtitle_str += f"  |  Scenario #{sc_id}: {_truncate_text(sc_title, 52)}"
         c.drawString(main_x, page_h - 52, subtitle_str)
@@ -575,6 +607,18 @@ def compile_mechanical_insight_pdf(
         pill_h = 18.0
         pill_x = page_w - 24.0 - pill_w
         pill_y = page_h - 40.0
+
+        # Pipeline Architecture Pill (left of Status Pill)
+        arch_pill_w = 98.0
+        arch_pill_x = pill_x - 8.0 - arch_pill_w
+        c.setFillColor(EMCP_BG if is_emcp else MCP_BG)
+        c.setStrokeColor(EMCP_BORDER if is_emcp else MCP_BORDER)
+        c.setLineWidth(0.9)
+        c.roundRect(arch_pill_x, pill_y, arch_pill_w, pill_h, 4, stroke=1, fill=1)
+        c.setFillColor(EMCP_TEXT if is_emcp else MCP_TEXT)
+        c.setFont("Helvetica-Bold", 8.2)
+        c.drawCentredString(arch_pill_x + arch_pill_w / 2.0, pill_y + 5.5, f"PIPELINE: {arch_label}")
+
         c.setFillColor(PASS_BG if passed else FAIL_BG)
         c.setStrokeColor(PASS_BORDER if passed else FAIL_BORDER)
         c.setLineWidth(0.8)
@@ -735,6 +779,7 @@ def compile_mechanical_insight_pdf(
         )
 
         wf_bullets = [
+            _fmt_bullet("Pipeline Architecture", f"{arch_label} (Model: {model_name})"),
             _fmt_bullet(
                 "Simulation Feasibility",
                 f"{status_str} (Duration: {duration_s}s, Samples: {total_samples})"
@@ -745,7 +790,6 @@ def compile_mechanical_insight_pdf(
                 "Execution Time",
                 f"{float(exec_time_s):.2f} seconds" if exec_time_s is not None else "Recorded in log",
             ),
-            _fmt_bullet("LLM Model Utilized", model_name),
             _fmt_bullet(
                 "Optical Sensor",
                 f"{_clean_text(sensor.get('name'), 'EO/IR')} (FOV: {sensor.get('fov_degrees', 'N/A')} deg)",
@@ -780,7 +824,7 @@ def compile_mechanical_insight_pdf(
         c.setFont("Helvetica", 7.2)
         c.drawString(
             main_x, 10,
-            f"ExtendedMCPSIM Mechanical Insight Agent  |  Generated {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}  |  Page 1 of 2",
+            f"ExtendedMCPSIM ({arch_label}) Mechanical Insight Agent  |  Generated {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}  |  Page 1 of 2",
         )
 
         # =====================================================================
@@ -800,6 +844,19 @@ def compile_mechanical_insight_pdf(
         c.setFillColor(NAVY_DARK)
         c.setFont("Helvetica-Bold", 17.0)
         c.drawString(p2_x, page_h - 34, "Mechanical Insight Telemetry & Engineering Appendix")
+
+        # Page 2 Pipeline Architecture Badge (Top-Right)
+        p2_arch_w = 104.0
+        p2_arch_h = 18.0
+        p2_arch_x = page_w - 24.0 - p2_arch_w
+        p2_arch_y = page_h - 40.0
+        c.setFillColor(EMCP_BG if is_emcp else MCP_BG)
+        c.setStrokeColor(EMCP_BORDER if is_emcp else MCP_BORDER)
+        c.setLineWidth(0.9)
+        c.roundRect(p2_arch_x, p2_arch_y, p2_arch_w, p2_arch_h, 4, stroke=1, fill=1)
+        c.setFillColor(EMCP_TEXT if is_emcp else MCP_TEXT)
+        c.setFont("Helvetica-Bold", 8.2)
+        c.drawCentredString(p2_arch_x + p2_arch_w / 2.0, p2_arch_y + 5.5, f"PIPELINE: {arch_label}")
 
         c.setFillColor(TEXT_MUTED)
         c.setFont("Helvetica-Oblique", 9.5)
@@ -997,7 +1054,7 @@ def compile_mechanical_insight_pdf(
         c.setFont("Helvetica", 7.2)
         c.drawString(
             p2_x, 10,
-            f"ExtendedMCPSIM Mechanical Insight Agent  |  Model: {model_name}  |  Page 2 of 2",
+            f"ExtendedMCPSIM ({arch_label}) Mechanical Insight Agent  |  Model: {model_name}  |  Page 2 of 2",
         )
 
         c.save()
