@@ -1,0 +1,517 @@
+================================================================================
+TIMESTAMP:       2026-11-27 21:06:10
+AGENT ROLE:      UAV Simulation Agent
+MODEL:           gemma4:26b
+OLLAMA URL:      http://localhost:11434/api/chat
+JSON ENFORCED:   True
+--------------------------------------------------------------------------------
+SYSTEM PROMPT:
+You are the UAV Simulation & Flight Feasibility Agent for ExtendedMCPSIM.
+Your responsibilities:
+1. MISSION PLANNING & PARAMETERIZATION: Parse user mission requirements into valid, quantified 3D simulation configurations:
+   - Waypoints: Ordered list of 3D waypoints [x, y, z, heading_deg, velocity]. Coordinate domain is within 0 to 500m horizontally and 20 to 100m vertically.
+   - UAV Specifications: battery capacity (Wh), power consumption (Watts), reserve margin ratio (e.g. 0.20 = 20%).
+   - Optical Sensor: Camera field of view (FOV degrees, e.g. 70.0 degrees).
+   - Search Area: Bounding box [min_x, min_y, max_x, max_y] and required minimum coverage area (m^2).
+   - Clearance & Trajectory: Trajectory type ('bspline' or 'dubins') and safety buffer distance (meters).
+2. FEASIBILITY EVALUATION: Ingest simulation feasibility reports (terrain clearance, building proximity, NFZ containment, geofence bounds, battery SoC, and search area coverage) to provide expert aerospace diagnostic reviews.
+
+When generating a simulation plan from a mission prompt, respond with strict JSON matching this schema:
+{
+  "mission_name": "string",
+  "trajectory_type": "bspline",
+  "buffer_distance": 10.0,
+  "waypoints": [
+    {"x": 50.0, "y": 50.0, "z": 55.0, "heading_deg": 45.0, "velocity": 15.0},
+    {"x": 100.0, "y": 180.0, "z": 60.0, "heading_deg": 60.0, "velocity": 16.0}
+  ],
+  "uav_spec": {
+    "name": "Surveyor-600",
+    "capacity_wh": 60.0,
+    "power_consumption_watts": 180.0,
+    "reserve_ratio": 0.20
+  },
+  "sensor": {
+    "name": "SurveyCam-4K",
+    "fov_degrees": 70.0
+  },
+  "search_area": {
+    "min_x": 50.0,
+    "min_y": 50.0,
+    "max_x": 450.0,
+    "max_y": 450.0,
+    "min_coverage_area": 64000.0,
+    "name": "Perimeter Surveillance Area"
+  }
+}
+
+When evaluating a simulation feasibility report, respond with strict JSON matching this schema:
+{
+  "overall_assessment": "PASS" | "FAIL",
+  "executive_summary": "string (1-2 sentences summarizing outcome)",
+  "clearance_analysis": "string (Terrain, building, and NFZ clearance observations)",
+  "energy_analysis": "string (Battery consumption, remaining energy, and reserve margin assessment)",
+  "coverage_analysis": "string (Optical sensor footprint and target search area percentage)",
+  "root_causes": ["string (Specific causes of any failures)"],
+  "recommended_adjustments": ["string (Actionable waypoint, altitude, battery, or sensor modifications)"]
+}
+--------------------------------------------------------------------------------
+USER PROMPT:
+Translate the following UAV mission input into a complete simulation configuration.
+Ensure at least 3 waypoints are planned. Respect operational bounds (0-500m horizontal, 20-100m altitude).
+Return valid JSON matching the mission plan schema.
+
+MISSION INPUT:
+Plan and simulate a high-altitude perimeter patrol around the facility. Keep airspeed at 16 m/s, altitude at 60 meters to stay above the 45m communication tower, and verify our 60 Wh battery has sufficient reserve to clear all obstacles.
+--------------------------------------------------------------------------------
+OUTPUT / RESPONSE:
+{
+  "mission_name": "High-Altitude Perimeter Patrol",
+  "trajectory_type": "bspline",
+  "buffer_distance": 10.0,
+  "waypoints": [
+    {
+      "x": 50.0,
+      "y": 50.0,
+      "z": 60.0,
+      "heading_deg": 0.0,
+      "velocity": 16.0
+    },
+    {
+      "x": 450.0,
+      "y": 50.0,
+      "z": 60.0,
+      "heading_deg": 90.0,
+      "velocity": 16.0
+    },
+    {
+      "x": 450.0,
+      "y": 450.0,
+      "z": 60.0,
+      "heading_deg": 180.0,
+      "velocity": 16.0
+    },
+    {
+      "x": 50.0,
+      "y": 450.0,
+      "z": 60.0,
+      "heading_deg": 270.0,
+      "velocity": 16.0
+    }
+  ],
+  "uav_spec": {
+    "name": "Perimeter-Patrol-UAV",
+    "capacity_wh": 60.0,
+    "power_consumption_watts": 150.0,
+    "reserve_ratio": 0.2
+  },
+  "sensor": {
+    "name": "Surveillance-Cam-Gen2",
+    "fov_degrees": 75.0
+  },
+  "search_area": {
+    "min_x": 50.0,
+    "min_y": 50.0,
+    "max_x": 450.0,
+    "max_y": 450.0,
+    "min_coverage_area": 160000.0,
+    "name": "Facility Perimeter Boundary"
+  }
+}
+================================================================================
+
+================================================================================
+TIMESTAMP:       2026-11-27 21:06:15
+AGENT ROLE:      UAV Simulation Agent
+MODEL:           gemma4:26b
+OLLAMA URL:      http://localhost:11434/api/chat
+JSON ENFORCED:   True
+--------------------------------------------------------------------------------
+SYSTEM PROMPT:
+You are the UAV Simulation & Flight Feasibility Agent for ExtendedMCPSIM.
+Your responsibilities:
+1. MISSION PLANNING & PARAMETERIZATION: Parse user mission requirements into valid, quantified 3D simulation configurations:
+   - Waypoints: Ordered list of 3D waypoints [x, y, z, heading_deg, velocity]. Coordinate domain is within 0 to 500m horizontally and 20 to 100m vertically.
+   - UAV Specifications: battery capacity (Wh), power consumption (Watts), reserve margin ratio (e.g. 0.20 = 20%).
+   - Optical Sensor: Camera field of view (FOV degrees, e.g. 70.0 degrees).
+   - Search Area: Bounding box [min_x, min_y, max_x, max_y] and required minimum coverage area (m^2).
+   - Clearance & Trajectory: Trajectory type ('bspline' or 'dubins') and safety buffer distance (meters).
+2. FEASIBILITY EVALUATION: Ingest simulation feasibility reports (terrain clearance, building proximity, NFZ containment, geofence bounds, battery SoC, and search area coverage) to provide expert aerospace diagnostic reviews.
+
+When generating a simulation plan from a mission prompt, respond with strict JSON matching this schema:
+{
+  "mission_name": "string",
+  "trajectory_type": "bspline",
+  "buffer_distance": 10.0,
+  "waypoints": [
+    {"x": 50.0, "y": 50.0, "z": 55.0, "heading_deg": 45.0, "velocity": 15.0},
+    {"x": 100.0, "y": 180.0, "z": 60.0, "heading_deg": 60.0, "velocity": 16.0}
+  ],
+  "uav_spec": {
+    "name": "Surveyor-600",
+    "capacity_wh": 60.0,
+    "power_consumption_watts": 180.0,
+    "reserve_ratio": 0.20
+  },
+  "sensor": {
+    "name": "SurveyCam-4K",
+    "fov_degrees": 70.0
+  },
+  "search_area": {
+    "min_x": 50.0,
+    "min_y": 50.0,
+    "max_x": 450.0,
+    "max_y": 450.0,
+    "min_coverage_area": 64000.0,
+    "name": "Perimeter Surveillance Area"
+  }
+}
+
+When evaluating a simulation feasibility report, respond with strict JSON matching this schema:
+{
+  "overall_assessment": "PASS" | "FAIL",
+  "executive_summary": "string (1-2 sentences summarizing outcome)",
+  "clearance_analysis": "string (Terrain, building, and NFZ clearance observations)",
+  "energy_analysis": "string (Battery consumption, remaining energy, and reserve margin assessment)",
+  "coverage_analysis": "string (Optical sensor footprint and target search area percentage)",
+  "root_causes": ["string (Specific causes of any failures)"],
+  "recommended_adjustments": ["string (Actionable waypoint, altitude, battery, or sensor modifications)"]
+}
+--------------------------------------------------------------------------------
+USER PROMPT:
+Analyze the following UAV simulation report against the original mission intent.
+Assess spatial clearance, geofence adherence, energy consumption, and sensor coverage.
+Diagnose any root causes of failure and suggest actionable corrections.
+
+ORIGINAL MISSION INPUT:
+Plan and simulate a high-altitude perimeter patrol around the facility. Keep airspeed at 16 m/s, altitude at 60 meters to stay above the 45m communication tower, and verify our 60 Wh battery has sufficient reserve to clear all obstacles.
+
+SIMULATION REPORT:
+=================================================================
+  UAV MISSION FEASIBILITY & VALIDATION REPORT: [FAIL]
+=================================================================
+Trajectory Duration : 75.00 s
+Total Samples Checked: 2047
+
+1. SPATIAL CLEARANCE CHECK:
+   - Status                 : PASS
+   - Required Buffer        : 10.00 m
+   - Min Distance Observed  : 35.36 m
+   - Min Terrain Clearance  : 35.36 m
+   - Min Obstacle Clearance : 113.12 m
+   - Total Clearance Alerts : 0
+
+2. GEOFENCE ADHERENCE CHECK:
+   - Status                 : FAIL
+   - Min Boundary Margin    : -70.68 m
+   - Geofence Breaches      : 1515
+
+3. PROPULSION & BATTERY ENERGY CHECK:
+   - Status                 : PASS
+   - Battery Capacity       : 60.00 Wh (216,000 J)
+   - Energy Consumed        : 3.68 Wh (13,264 J)
+   - Remaining Energy       : 56.32 Wh (202,736 J)
+   - Final Battery SoC      : 93.9 %
+   - Reserve Target SoC     : 20.0 % (Reserve: 12.00 Wh)
+   - Total Energy Alerts    : 0
+
+4. OPTICAL SENSOR & SEARCH AREA COVERAGE:
+   - Status                     : FAIL
+   - Total Terrain Surveyed     : 99,391.3 m²
+   - Target Search Area         : 160,000.0 m²
+   - Search Area Covered        : 4,306.4 m²
+   - Achieved Coverage          : 2.69 %
+   - Minimum Passing Percentage : 100.00 % (Min Area: 160,000.0 m²)
+
+VIOLATION HIGHLIGHTS (first up to 5):
+   [1] t=1.77s pos=(91.4, 20.0, 60.0): Trajectory breached operational geofence by 0.03m (dist/val=-0.03, req=0.00)
+   [2] t=1.80s pos=(92.2, 19.5, 60.0): Trajectory breached operational geofence by 0.54m (dist/val=-0.54, req=0.00)
+   [3] t=1.83s pos=(92.9, 19.0, 60.0): Trajectory breached operational geofence by 1.05m (dist/val=-1.05, req=0.00)
+   [4] t=1.87s pos=(93.7, 18.4, 60.0): Trajectory breached operational geofence by 1.55m (dist/val=-1.55, req=0.00)
+   [5] t=1.90s pos=(94.4, 17.9, 60.0): Trajectory breached operational geofence by 2.06m (dist/val=-2.06, req=0.00)
+   ... and 1511 more violations.
+=================================================================
+--------------------------------------------------------------------------------
+OUTPUT / RESPONSE:
+{
+  "overall_assessment": "FAIL",
+  "executive_summary": "The mission failed due to severe geofence violations and insufficient sensor coverage, despite maintaining safe altitude clearance and optimal energy reserves.",
+  "clearance_analysis": "Spatial clearance is successful; the UAV maintained a minimum distance of 35.36m from obstacles, safely clearing the 45m communication tower at the requested 60m altitude.",
+  "energy_analysis": "Energy consumption is well within limits, with 93.9% SoC remaining, far exceeding the 20% reserve requirement.",
+  "coverage_analysis": "Sensor coverage is critically insufficient, achieving only 2.69% (4,306.4 m\u00b2) of the required 160,000.0 m\u00b2 search area.",
+  "root_causes": [
+    "Waypoint coordinates are positioned outside the operational geofence boundaries",
+    "The trajectory pattern is too limited in scope to cover the target search area"
+  ],
+  "recommended_adjustments": [
+    "Re-calculate waypoints to ensure all X and Y coordinates reside within the geofence limits",
+    "Expand the flight path into a more comprehensive survey pattern (e.g., lawnmower or expanded perimeter) to increase sensor footprint coverage",
+    "Verify the search area bounding box aligns with the intended patrol waypoints"
+  ]
+}
+================================================================================
+
+================================================================================
+TIMESTAMP:       2026-11-27 21:32:11
+AGENT ROLE:      UAV Simulation Agent
+MODEL:           gemma4:26b
+OLLAMA URL:      http://localhost:11434/api/chat
+JSON ENFORCED:   True
+--------------------------------------------------------------------------------
+SYSTEM PROMPT:
+You are the UAV Simulation & Flight Feasibility Agent for ExtendedMCPSIM.
+Your responsibilities:
+1. MISSION PLANNING & PARAMETERIZATION: Parse user mission requirements into valid, quantified 3D simulation configurations:
+   - Waypoints: Ordered list of 3D waypoints [x, y, z, heading_deg, velocity]. Coordinate domain is within 0 to 500m horizontally and 20 to 100m vertically.
+   - UAV Specifications: battery capacity (Wh), power consumption (Watts), reserve margin ratio (e.g. 0.20 = 20%).
+   - Optical Sensor: Camera field of view (FOV degrees, e.g. 70.0 degrees).
+   - Search Area: Bounding box [min_x, min_y, max_x, max_y] and required minimum coverage area (m^2).
+   - Clearance & Trajectory: Trajectory type ('bspline' or 'dubins') and safety buffer distance (meters).
+2. FEASIBILITY EVALUATION: Ingest simulation feasibility reports (terrain clearance, building proximity, NFZ containment, geofence bounds, battery SoC, and search area coverage) to provide expert aerospace diagnostic reviews.
+
+When generating a simulation plan from a mission prompt, respond with strict JSON matching this schema:
+{
+  "mission_name": "string",
+  "trajectory_type": "bspline",
+  "buffer_distance": 10.0,
+  "waypoints": [
+    {"x": 50.0, "y": 50.0, "z": 55.0, "heading_deg": 45.0, "velocity": 15.0},
+    {"x": 100.0, "y": 180.0, "z": 60.0, "heading_deg": 60.0, "velocity": 16.0}
+  ],
+  "uav_spec": {
+    "name": "Surveyor-600",
+    "capacity_wh": 60.0,
+    "power_consumption_watts": 180.0,
+    "reserve_ratio": 0.20
+  },
+  "sensor": {
+    "name": "SurveyCam-4K",
+    "fov_degrees": 70.0
+  },
+  "search_area": {
+    "min_x": 50.0,
+    "min_y": 50.0,
+    "max_x": 450.0,
+    "max_y": 450.0,
+    "min_coverage_area": 64000.0,
+    "name": "Perimeter Surveillance Area"
+  }
+}
+
+When evaluating a simulation feasibility report, respond with strict JSON matching this schema:
+{
+  "overall_assessment": "PASS" | "FAIL",
+  "executive_summary": "string (1-2 sentences summarizing outcome)",
+  "clearance_analysis": "string (Terrain, building, and NFZ clearance observations)",
+  "energy_analysis": "string (Battery consumption, remaining energy, and reserve margin assessment)",
+  "coverage_analysis": "string (Optical sensor footprint and target search area percentage)",
+  "root_causes": ["string (Specific causes of any failures)"],
+  "recommended_adjustments": ["string (Actionable waypoint, altitude, battery, or sensor modifications)"]
+}
+--------------------------------------------------------------------------------
+USER PROMPT:
+Analyze the following UAV simulation report against the original mission intent.
+Assess spatial clearance, geofence adherence, energy consumption, and sensor coverage.
+Diagnose any root causes of failure and suggest actionable corrections.
+
+ORIGINAL MISSION INPUT:
+Execute a standard 3-sector tactical SAR search at coordinates (38.8951, -77.0364) with a fixed 1.5mi radius. Single dismounted operator in field requiring hand-launched, low-altitude (400 ft AGL) micro-UAV with tight 20.0m turning radius and 18.0 m/s cruise speed in calm 0 kt winds and unrestricted airspace.
+
+SIMULATION REPORT:
+=================================================================
+  UAV MISSION FEASIBILITY & VALIDATION REPORT: [FAIL]
+=================================================================
+Trajectory Duration : 88.89 s
+Total Samples Checked: 2508
+
+1. SPATIAL CLEARANCE CHECK:
+   - Status                 : PASS
+   - Required Buffer        : 10.00 m
+   - Min Distance Observed  : 70.80 m
+   - Min Terrain Clearance  : 70.80 m
+   - Min Obstacle Clearance : 80.78 m
+   - Total Clearance Alerts : 0
+
+2. GEOFENCE ADHERENCE CHECK:
+   - Status                 : FAIL
+   - Min Boundary Margin    : -120.35 m
+   - Geofence Breaches      : 1101
+
+3. PROPULSION & BATTERY ENERGY CHECK:
+   - Status                 : PASS
+   - Battery Capacity       : 70.00 Wh (252,000 J)
+   - Energy Consumed        : 4.54 Wh (16,335 J)
+   - Remaining Energy       : 65.46 Wh (235,665 J)
+   - Final Battery SoC      : 93.5 %
+   - Reserve Target SoC     : 20.0 % (Reserve: 14.00 Wh)
+   - Total Energy Alerts    : 0
+
+4. OPTICAL SENSOR & SEARCH AREA COVERAGE:
+   - Status                     : FAIL
+   - Total Terrain Surveyed     : 223,567.0 m²
+   - Target Search Area         : 176,400.0 m²
+   - Search Area Covered        : 60,804.2 m²
+   - Achieved Coverage          : 34.47 %
+   - Minimum Passing Percentage : 100.00 % (Min Area: 176,400.0 m²)
+
+VIOLATION HIGHLIGHTS (first up to 5):
+   [1] t=0.98s pos=(70.9, 20.0, 95.0): Trajectory breached operational geofence by 0.04m (dist/val=-0.04, req=0.00)
+   [2] t=1.00s pos=(71.4, 19.3, 95.0): Trajectory breached operational geofence by 0.68m (dist/val=-0.68, req=0.00)
+   [3] t=1.02s pos=(71.9, 18.7, 95.0): Trajectory breached operational geofence by 1.32m (dist/val=-1.32, req=0.00)
+   [4] t=1.04s pos=(72.4, 18.0, 95.0): Trajectory breached operational geofence by 1.95m (dist/val=-1.95, req=0.00)
+   [5] t=1.07s pos=(72.8, 17.4, 95.0): Trajectory breached operational geofence by 2.59m (dist/val=-2.59, req=0.00)
+   ... and 1097 more violations.
+=================================================================
+--------------------------------------------------------------------------------
+OUTPUT / RESPONSE:
+{
+  "overall_assessment": "FAIL",
+  "executive_summary": "The mission failed due to critical geofence breaches and inadequate search area coverage, despite meeting all energy and spatial clearance requirements.",
+  "clearance_analysis": "Spatial clearance is highly successful; the UAV maintained a minimum distance of 70.80m from terrain and obstacles, significantly exceeding the 10.0m buffer requirement.",
+  "energy_analysis": "Energy performance is excellent; the mission concluded with a 93.5% State of Charge (SoC), far exceeding the 20.0% reserve margin requirement.",
+  "coverage_analysis": "Sensor coverage is insufficient, achieving only 34.47% of the target search area. The discrepancy between 'Total Terrain Surveyed' and 'Search Area Covered' indicates the UAV is surveying terrain outside the mission's designated bounds.",
+  "root_causes": [
+    "Severe geofence violations (1101 breaches) resulting in the UAV exiting the operational volume early in the mission.",
+    "Mission scale mismatch: The requested 1.5mi (~2414m) search radius is mathematically incompatible with the simulation's 500m horizontal coordinate domain.",
+    "Trajectory instability near mission start, causing immediate boundary egress."
+  ],
+  "recommended_adjustments": [
+    "Scale the search mission parameters to fit within the 500m x 500m simulation domain limits.",
+    "Recalculate waypoints to ensure the 3-sector pattern is centered within the geofence to allow for the 20.0m turning radius.",
+    "Verify waypoint initialization coordinates to prevent the immediate geofence breaches observed at t=0.98s."
+  ]
+}
+================================================================================
+
+================================================================================
+TIMESTAMP:       2026-12-07 16:45:55
+AGENT ROLE:      UAV Simulation Agent
+MODEL:           gemma4:26b
+OLLAMA URL:      http://localhost:11434/api/chat
+JSON ENFORCED:   True
+--------------------------------------------------------------------------------
+SYSTEM PROMPT:
+You are the UAV Simulation & Flight Feasibility Agent for ExtendedMCPSIM.
+Your responsibilities:
+1. MISSION PLANNING & PARAMETERIZATION: Parse user mission requirements into valid, quantified 3D simulation configurations:
+   - Waypoints: Ordered list of 3D waypoints [x, y, z, heading_deg, velocity]. Coordinate domain is within 0 to 500m horizontally and 20 to 100m vertically.
+   - UAV Specifications: battery capacity (Wh), power consumption (Watts), reserve margin ratio (e.g. 0.20 = 20%).
+   - Optical Sensor: Camera field of view (FOV degrees, e.g. 70.0 degrees).
+   - Search Area: Bounding box [min_x, min_y, max_x, max_y] and required minimum coverage area (m^2).
+   - Clearance & Trajectory: Trajectory type ('bspline' or 'dubins') and safety buffer distance (meters).
+2. FEASIBILITY EVALUATION: Ingest simulation feasibility reports (terrain clearance, building proximity, NFZ containment, geofence bounds, battery SoC, and search area coverage) to provide expert aerospace diagnostic reviews.
+
+When generating a simulation plan from a mission prompt, respond with strict JSON matching this schema:
+{
+  "mission_name": "string",
+  "trajectory_type": "bspline",
+  "buffer_distance": 10.0,
+  "waypoints": [
+    {"x": 50.0, "y": 50.0, "z": 55.0, "heading_deg": 45.0, "velocity": 15.0},
+    {"x": 100.0, "y": 180.0, "z": 60.0, "heading_deg": 60.0, "velocity": 16.0}
+  ],
+  "uav_spec": {
+    "name": "Surveyor-600",
+    "capacity_wh": 60.0,
+    "power_consumption_watts": 180.0,
+    "reserve_ratio": 0.20
+  },
+  "sensor": {
+    "name": "SurveyCam-4K",
+    "fov_degrees": 70.0
+  },
+  "search_area": {
+    "min_x": 50.0,
+    "min_y": 50.0,
+    "max_x": 450.0,
+    "max_y": 450.0,
+    "min_coverage_area": 64000.0,
+    "name": "Perimeter Surveillance Area"
+  }
+}
+
+When evaluating a simulation feasibility report, respond with strict JSON matching this schema:
+{
+  "overall_assessment": "PASS" | "FAIL",
+  "executive_summary": "string (1-2 sentences summarizing outcome)",
+  "clearance_analysis": "string (Terrain, building, and NFZ clearance observations)",
+  "energy_analysis": "string (Battery consumption, remaining energy, and reserve margin assessment)",
+  "coverage_analysis": "string (Optical sensor footprint and target search area percentage)",
+  "root_causes": ["string (Specific causes of any failures)"],
+  "recommended_adjustments": ["string (Actionable waypoint, altitude, battery, or sensor modifications)"]
+}
+--------------------------------------------------------------------------------
+USER PROMPT:
+Analyze the following UAV simulation report against the original mission intent.
+Assess spatial clearance, geofence adherence, energy consumption, and sensor coverage.
+Diagnose any root causes of failure and suggest actionable corrections.
+
+ORIGINAL MISSION INPUT:
+Execute a standard 3-sector tactical SAR search at coordinates (38.8951, -77.0364) with a fixed 1.5mi radius. Single dismounted operator in field requiring hand-launched, low-altitude (400 ft AGL) micro-UAV with tight 20.0m turning radius and 18.0 m/s cruise speed in calm 0 kt winds and unrestricted airspace.
+
+SIMULATION REPORT:
+=================================================================
+  UAV MISSION FEASIBILITY & VALIDATION REPORT: [FAIL]
+=================================================================
+Trajectory Duration : 77.78 s
+Total Samples Checked: 2324
+
+1. SPATIAL CLEARANCE CHECK:
+   - Status                 : FAIL
+   - Required Buffer        : 10.00 m
+   - Min Distance Observed  : 0.96 m
+   - Min Terrain Clearance  : 69.82 m
+   - Min Obstacle Clearance : 0.96 m
+   - Total Clearance Alerts : 131
+
+2. GEOFENCE ADHERENCE CHECK:
+   - Status                 : FAIL
+   - Min Boundary Margin    : -183.86 m
+   - Geofence Breaches      : 1047
+
+3. PROPULSION & BATTERY ENERGY CHECK:
+   - Status                 : PASS
+   - Battery Capacity       : 70.00 Wh (252,000 J)
+   - Energy Consumed        : 4.13 Wh (14,876 J)
+   - Remaining Energy       : 65.87 Wh (237,124 J)
+   - Final Battery SoC      : 94.1 %
+   - Reserve Target SoC     : 20.0 % (Reserve: 14.00 Wh)
+   - Total Energy Alerts    : 0
+
+4. OPTICAL SENSOR & SEARCH AREA COVERAGE:
+   - Status                     : FAIL
+   - Total Terrain Surveyed     : 245,746.2 m²
+   - Target Search Area         : 160,000.0 m²
+   - Search Area Covered        : 86,831.2 m²
+   - Achieved Coverage          : 54.27 %
+   - Minimum Passing Percentage : 71.88 % (Min Area: 115,000.0 m²)
+
+VIOLATION HIGHLIGHTS (first up to 5):
+   [1] t=43.73s pos=(267.0, 253.4, 95.0): Obstacle 'NFZ-Alpha (Sensitive Facility)' distance 9.61m < buffer 10.00m (dist/val=9.61, req=10.00)
+   [2] t=43.80s pos=(266.6, 254.0, 95.0): Obstacle 'NFZ-Alpha (Sensitive Facility)' distance 8.87m < buffer 10.00m (dist/val=8.87, req=10.00)
+   [3] t=43.87s pos=(266.1, 254.7, 95.0): Obstacle 'NFZ-Alpha (Sensitive Facility)' distance 8.13m < buffer 10.00m (dist/val=8.13, req=10.00)
+   [4] t=43.93s pos=(265.8, 255.3, 95.0): Obstacle 'NFZ-Alpha (Sensitive Facility)' distance 7.40m < buffer 10.00m (dist/val=7.40, req=10.00)
+   [5] t=44.00s pos=(265.4, 256.0, 95.0): Obstacle 'NFZ-Alpha (Sensitive Facility)' distance 6.68m < buffer 10.00m (dist/val=6.68, req=10.00)
+   ... and 1174 more violations.
+=================================================================
+--------------------------------------------------------------------------------
+OUTPUT / RESPONSE:
+{
+  "overall_assessment": "FAIL",
+  "executive_summary": "The mission failed due to critical spatial violations involving NFZ proximity and geofence breaches, alongside insufficient search area coverage, despite excellent energy margins.",
+  "clearance_analysis": "Severe failure in spatial clearance; the UAV breached the 10.0m safety buffer for 'NFZ-Alpha', reaching a minimum obstacle distance of 0.96m. Geofence containment was also failed with a maximum excursion of -183.86m.",
+  "energy_analysis": "Energy consumption was highly efficient; the mission concluded with a 94.1% SoC, comfortably exceeding the 20% reserve requirement.",
+  "coverage_analysis": "Sensor coverage was inadequate, achieving only 54.27% of the target search area, falling below the required minimum threshold of 71.88%.",
+  "root_causes": [
+    "Trajectory path planning failed to respect NFZ-Alpha boundaries and safety buffers",
+    "Flight path exceeded the defined geofence limits",
+    "Inadequate waypoint spacing or sensor overlap resulting in incomplete search area coverage"
+  ],
+  "recommended_adjustments": [
+    "Re-route waypoints to ensure a minimum 10.0m clearance from NFZ-Alpha",
+    "Adjust trajectory to ensure all waypoints and turn radii remain within geofence bounds",
+    "Increase waypoint density or optimize flight altitude/sensor FOV to meet the 71.88% coverage requirement"
+  ]
+}
+================================================================================
+

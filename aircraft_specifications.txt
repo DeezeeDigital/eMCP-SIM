@@ -1,0 +1,65 @@
+﻿================================================================================
+AIRCRAFT SPECIFICATIONS DATABASE FOR AUTONOMOUS UAV MISSION PLANNING
+================================================================================
+
+[AIRCRAFT 1]
+Group: Group 1
+Name: AeroVironment RQ-11B Raven
+Role: Dismounted Tactical Asset (Micro ISR / SAR)
+Deployment: Backpack portable, hand-launched by a single field operator.
+Weight: 4.2 lbs Max Takeoff Weight (MTOW)
+Flight Profile: 500 ft AGL ceiling, 15–45 knots cruise (~7.7–23.1 m/s, nominal ~18.0 m/s)
+Min Turning Radius: 15.0–25.0 m (Extremely tight turn radius)
+Max Operating Wind Limit: 20.0 knots (10.3 m/s)
+Energy Type: Rechargeable Lithium-Polymer (LiPo) Electric Battery
+Usable Battery Capacity: 0.075 kWh
+Nominal Energy Consumption Rate: 0.050 kWh/hr
+Max Endurance: 1.5 hours (90 minutes)
+Max Operational Range: 10.0 km (6.2 mi) total integrated flight path
+Payload Capacity: 1.5 lbs (0.68 kg) (Fixed lightweight EO/IR camera only)
+Operational Fit & Simulation Constraints:
+- Ideal for: Confined urban canyons, tight mountain passes/gorges, searching under dense tree canopies, rapid tactical SAR, ultra-low altitude close-in inspection.
+- Limitations: Cannot exceed 1.5 hours endurance or 10.0 km total flight distance. Cannot operate in winds > 20 knots. Cannot carry payloads > 1.5 lbs (no radar, heavy repeaters, or multi-sensor turrets).
+
+--------------------------------------------------------------------------------
+
+[AIRCRAFT 2]
+Group: Group 2
+Name: Boeing Insitu ScanEagle
+Role: Persistent Overwatch Asset (Long-Endurance ISR / SAR)
+Deployment: Runway-independent pneumatic catapult launcher; recovered via Skyhook crane.
+Weight: 48.5 lbs Max Takeoff Weight (MTOW)
+Flight Profile: Up to 19,500 ft MSL ceiling, 50–60 knots cruise (~25.7–30.9 m/s, nominal ~28.0 m/s)
+Min Turning Radius: 45.0–65.0 m (Moderate turning radius, simulation minimum 40.0m)
+Max Operating Wind Limit: 35.0 knots (18.0 m/s)
+Energy Type: Heavy Fuel / Gasoline
+Usable Fuel Capacity: 4.50 kg
+Nominal Fuel Consumption Rate: 0.180 kg/hr
+Max Endurance: 24.0+ hours continuous flight
+Max Operational Range: 100.0 km (62.1 mi) data-link / flight path
+Payload Capacity: 7.5 lbs (3.4 kg) (Stabilized dual-sensor EO/IR gimbal, optical zoom)
+Operational Fit & Simulation Constraints:
+- Ideal for: Continuous 12–24 hour persistent loitering/orbits over fixed facilities, wide coastal/maritime drift searches, sustained disaster monitoring over large operational zones in winds up to 35 knots.
+- Limitations: Cannot perform micro-confined canyon maneuvers (< 40m turn radius) due to catapult footprint and aerodynamic wing loading. Cannot carry heavy multi-sensor payloads (> 7.5 lbs) such as Synthetic Aperture Radar (SAR) or heavy 40+ lb comms relay packages.
+
+--------------------------------------------------------------------------------
+
+[AIRCRAFT 3]
+Group: Group 3
+Name: AAI RQ-7B Shadow
+Role: Theater Sweep Asset (Heavy-Payload ISR / SAR)
+Deployment: Brigade-level hydraulic rail launcher trailer; recovered via runway arresting gear.
+Weight: 375–460 lbs Max Takeoff Weight (MTOW)
+Flight Profile: Up to 15,000 ft MSL ceiling, 70–110 knots cruise (~36.0–56.6 m/s, nominal ~45.0 m/s; stall speed 28.0 m/s)
+Min Turning Radius: 75.0–120.0 m (Heavy airframe limit, simulation minimum 70.0m)
+Max Operating Wind Limit: 45.0 knots (23.1 m/s)
+Energy Type: Aviation Gasoline (AVGAS) / Rotary Internal Combustion Engine
+Usable Fuel Capacity: 7.65 kg (10.5 Liters)
+Nominal Fuel Consumption Rate: 0.850 kg/hr (nominal clean airframe; increases up to 1.20 kg/hr when carrying > 40 lb payload or at high-speed sprint)
+Max Endurance: 9.0 hours nominal (drops to 6.3 hours at maximum payload / heavy headwind)
+Max Operational Range: 110.0 km (68.4 mi)
+Payload Capacity: Up to 60.0 lbs (27.2 kg) (Simultaneous multi-spectral EO/IR, laser designator, Synthetic Aperture Radar [SAR], ad-hoc radio communications relay)
+Operational Fit & Simulation Constraints:
+- Ideal for: Wide-area theater lawnmower/grid sweeps, multi-objective disaster delta response, emergency radio communications relay, heavy multi-sensor payload missions.
+- Limitations: Cannot operate in confined terrain or tight corridors (< 70m turn radius). Requires paved/cleared runway and heavy hydraulic launcher footprint. Cannot cruise below stall speed (28.0 m/s). Fuel endurance drops substantially under maximum payload.
+================================================================================

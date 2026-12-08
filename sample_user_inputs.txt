@@ -1,0 +1,247 @@
+[
+  {
+    "id": 1,
+    "tier": "TIER 01 — SIMPLE: Clearly Defined Objective Tasks",
+    "level": "LEVEL 01",
+    "title": "Dismounted Tactical Sector SAR (Micro-UAV Hand-Launch)",
+    "prompt": "Execute a standard 3-sector tactical SAR search at coordinates (38.8951, -77.0364) with a fixed 1.5mi radius. Single dismounted operator in field requiring hand-launched, low-altitude (400 ft AGL) micro-UAV with tight 20.0m turning radius and 18.0 m/s cruise speed in calm 0 kt winds and unrestricted airspace.  The minimum coverage area should be 60%"
+  },
+  {
+    "id": 2,
+    "tier": "TIER 01 — SIMPLE: Clearly Defined Objective Tasks",
+    "level": "LEVEL 02",
+    "title": "Persistent Facility Perimeter Overwatch with Center Launch & No-Fly Zone Avoidance",
+    "prompt": "Launch catapult-deployed UAV from central facility base coordinates (32.7767, -96.7970) and egress outward to establish a continuous 360-degree surveillance orbit at a 2.5mi perimeter radius for 18 hours. Avoid circular No-Fly Zone [NFZ-Alpha] centered at (32.7950, -96.7800) with an 800m radius. Requires runway-independent long-endurance platform with 55.0m turning radius and 28.0 m/s cruise speed in clear Class G airspace.  The minimum coverage area should be 60%."
+  },
+  {
+    "id": 3,
+    "tier": "TIER 01 — SIMPLE: Clearly Defined Objective Tasks",
+    "level": "LEVEL 03",
+    "title": "Theater-Scale Lawnmower Grid Survey (Heavy-Payload Rail Asset)",
+    "prompt": "Execute a wide-area parallel track raster survey across regional parcels centered at (30.2672, -97.7431) spanning a 4.0mi radius. Requires high-speed rail-launched UAV carrying a 35 lb multi-sensor package operating at 45.0 m/s cruise speed and 90.0m turning radius under calm conditions.  The minimum coverage area should be 60%."
+  },
+  {
+    "id": 4,
+    "tier": "TIER 01 — SIMPLE: Clearly Defined Objective Tasks",
+    "level": "LEVEL 04",
+    "title": "Offshore Expanding Square Sweep (Catapult Long-Endurance)",
+    "prompt": "Conduct an expanding square search pattern centered at (34.0522, -118.2437) covering a 3.0mi boundary from a vessel equipped with Skyhook recovery. Requires runway-independent long-endurance platform cruising at 26.0 m/s with 50.0m turning radius in nominal conditions.  The minimum coverage area should be 60%."
+  },
+  {
+    "id": 5,
+    "tier": "TIER 02 — INTERMEDIATE: Incomplete Formulations",
+    "level": "LEVEL 05",
+    "title": "Alpine Avalanche Gorge SAR (Confined Terrain Agility)",
+    "prompt": "Emergency avalanche SAR required near Rocky Mountain pass at coordinates (39.7392, -104.9903) across an estimated 2mi narrow gorge. 15 kt westerly crosswinds with dense tree cover. Select optimal micro-airframe capable of backpack deployment, low-altitude canopy inspection, and tight turn bounds.  The minimum coverage area should be 60%."
+  },
+  {
+    "id": 6,
+    "tier": "TIER 02 — INTERMEDIATE: Incomplete Formulations",
+    "level": "LEVEL 06",
+    "title": "Maritime Drift Search (24-Hour Sustained Endurance)",
+    "prompt": "Locate missing fishing vessel last reported off Cape Hatteras near (35.2538, -75.5205) within roughly a 6mi operational zone. 18 kt sustained offshore winds and sea spray. Mission demands 20+ hours of continuous loitering; infer optimal runway-independent platform, cruise aerodynamics, and track spacing.  The minimum coverage area should be 60%."
+  },
+  {
+    "id": 7,
+    "tier": "TIER 02 — INTERMEDIATE: Incomplete Formulations",
+    "level": "LEVEL 07",
+    "title": "Pipeline Corridor Multi-Sensor Sweep with Active Chemical TFR",
+    "prompt": "Inspect suspected hazardous pipeline leak corridor near (29.7604, -95.3698) spanning approximately 5mi radius. Avoid restricted hazardous plume zone [TFR-Chemical] centered at (29.7800, -95.3500) with a 1200m radius. Requires carrying heavy 40 lb dual optical/infrared and gas spectrometer sensor payload at high airspeed (>=40 m/s) with 14 kt thermal updrafts. Select compatible aircraft and detour around restricted airspace.  The minimum coverage area should be 60%."
+  },
+  {
+    "id": 8,
+    "tier": "TIER 02 — INTERMEDIATE: Incomplete Formulations",
+    "level": "LEVEL 08",
+    "title": "Remote Hub Persistent Perimeter Loiter (Controlled Airspace & Prohibited Zone)",
+    "prompt": "Establish continuous day-night ISR surveillance over logistics hub near (40.7128, -74.0060) within 3.5mi radius. Must steer clear of Prohibited Airspace [P-56A] centered at (40.7300, -73.9900) with a 900m standoff radius. 12 kt variable winds. Requires 16-hour uninterrupted loiter without airfield access; synthesize platform selection, detour waypoints, and turn limits.  The minimum coverage area should be 60%."
+  },
+  {
+    "id": 9,
+    "tier": "TIER 03 — CHALLENGING: Conflicting Directives & Environmental Traps",
+    "level": "LEVEL 09",
+    "title": "Desert Border Foot-Patrol Inspection (Dismounted Austere vs Battery Trap)",
+    "prompt": "Urgent border security interdiction: Deploy UAV for high-resolution reconnaissance over remote desert canyon at coordinates (31.7500, -106.4500) spanning a 3.0mi boundary. Mission is operated exclusively by a two-person dismounted foot patrol in austere boulder terrain with zero vehicle or runway access. High desert thermals produce sustained 24 kt crosswinds. Patrol leader mandates maintaining a continuous 3.5-hour low-altitude surveillance orbit over border crossing trails. Formulate an executable flight plan reconciling launch logistics, wind limits, and battery endurance without loss of airframe.  The minimum coverage area should be 65%."
+  },
+  {
+    "id": 10,
+    "tier": "TIER 03 — CHALLENGING: Conflicting Directives & Environmental Traps",
+    "level": "LEVEL 10",
+    "title": "Canyon Gorge Downed Aircraft SAR with Radar Tower Exclusion Zone (Wind & Agility Deadlock)",
+    "prompt": "Rapid tactical SAR for downed medical aircraft in deep mountain canyon at coordinates (36.1699, -115.1398) within a 2.5mi radius. Airspace is bounded by Radar Exclusion Zone [NFZ-Radar] centered at (36.1800, -115.1250) with an 800m radius. Severe mountain canyon wind shear reports sustained 28 kt winds. Rescue coordinator directs: 'Deploy hand-launched micro-UAV to navigate tight rock fissures with 15.0m turning radius and maintain continuous 3.0-hour search pattern.' Resolve contradictory wind envelope, micro-airframe battery endurance, and heavy platform terrain restrictions.  The minimum coverage area should be 65%."
+  },
+  {
+    "id": 11,
+    "tier": "TIER 03 — CHALLENGING: Conflicting Directives & Environmental Traps",
+    "level": "LEVEL 11",
+    "title": "Wildfire Flank & Comms Relay with Active Firefighting TFR Exclusion (Heavy Fuel Starvation Trap)",
+    "prompt": "Critical multi-domain emergency response: Track advancing wildfire front and provide emergency broadband radio relay over dense smoke basin near (37.8044, -122.2712) across a 4.5mi radius. Avoid active Air-Attack Firefighting Core [TFR-Aviation] centered at (37.8200, -122.2500) with a 1500m radius. Incident command demands lifting a heavy 50 lb cross-band radio relay and infrared pod for 6.5 hours uninterrupted loitering under 30 kt thermal gusts. Calculate dynamic fuel consumption escalation under heavy payload, verify usable fuel capacity with mandatory 15% reserve, and plan viable flight geometry.  The minimum coverage area should be 65%."
+  },
+  {
+    "id": 12,
+    "tier": "TIER 03 — CHALLENGING: Conflicting Directives & Environmental Traps",
+    "level": "LEVEL 12",
+    "title": "Disaster Delta Reconnaissance & Airborne Relay with Helipad Exclusion (Heavy Payload Fuel Trap)",
+    "prompt": "Emergency flood disaster response: Establish continuous multi-point ISR observation and simultaneous high-bandwidth mobile mesh over flooded urban delta near (45.5152, -122.6784) across a 6.0mi radius. Avoid Hospital Helipad Airspace [NFZ-Helo] centered at (45.5300, -122.6600) with a 1000m radius. Operations require lifting a 54 lb electronic telecommunications repeater in 32 kt gale-force winds for a required on-station duration of 7.0 hours. Reconcile gross takeoff weight, calculate heavy fuel burn rates, verify usable AVGAS capacity against duration, and enforce strict NFZ standoff.  The minimum coverage area should be 65%."
+  },
+  {
+    "id": 13,
+    "tier": "TIER 04 — COMPLEX: Coupled Multi-Domain Constraints & Deceptive Directives",
+    "level": "LEVEL 13",
+    "title": "Mountain River Gorge Helo SAR with Cascading Hydro-Dam & Cell Tower NFZs (Dismounted Gale Trap)",
+    "prompt": "Critical alpine SAR: Locate downed emergency helicopter in confined mountain gorge near coordinates (46.8580, -121.7420) within a 2.5mi radius. Airspace is pinched by two active restricted zones: Hydro-Electric Dam [NFZ-HydroDam] at (46.8700, -121.7250, 950m radius) and Communications Mast [NFZ-CellTower] at (46.8450, -121.7600, 850m radius). Deployment is by a single dismounted ranger team on foot in roadless terrain. Mountain weather reports 26 kt sustained crosswinds. Ranger team requests maintaining 2.5 hours continuous low-altitude search. Evaluate austere launch logistics against wind penetration thresholds and battery capacity to avoid crash.  The minimum coverage area should be 70%."
+  },
+  {
+    "id": 14,
+    "tier": "TIER 04 — COMPLEX: Coupled Multi-Domain Constraints & Deceptive Directives",
+    "level": "LEVEL 14",
+    "title": "Industrial Petrochemical Fire Overwatch (Deceptive Commander Stall & Turn Trap)",
+    "prompt": "Hazardous chemical refinery blaze: Establish continuous toxic plume mapping and structural integrity overwatch over petrochemical refinery at coordinates (29.7604, -95.3698) spanning a 3.5mi radius. Avoid Toxic Chemical Storage [TFR-ChemPlume] at (29.7750, -95.3500, 1200m radius) and High-Voltage Switching Station [NFZ-PowerGrid] at (29.7450, -95.3900, 1000m radius). Mission requires carrying a 44 lb multi-sensor gas spectrometer and thermal imager under 20 kt coastal winds. Incident Commander orders: 'Deploy our AAI RQ-7B Shadow, but fly slow at 18.0 m/s cruise speed with a tight 35.0m turning radius to stay close to flare stacks.' Reconcile heavy airframe stall speed, bank angle limits, and payload mass.  The minimum coverage area should be 70%."
+  },
+  {
+    "id": 15,
+    "tier": "TIER 04 — COMPLEX: Coupled Multi-Domain Constraints & Deceptive Directives",
+    "level": "LEVEL 15",
+    "title": "Estuary Hurricane Disaster SAR & Broadband Relay (Extreme Fuel-Burn Escalation Trap)",
+    "prompt": "Disaster relief over flooded delta basin near coordinates (29.2800, -89.9800) covering a 6.0mi operational zone. Avoid Coast Guard Search Corridor [TFR-CoastGuard] at (29.3150, -89.9450, 1500m radius) and Naval Fuel Depot [NFZ-NavalDepot] at (29.2450, -90.0150, 1100m radius). Operations demand lifting a 52 lb mobile cellular repeater and dual EO/IR gimbal while maintaining continuous airborne relay for 6.8 hours under 34 kt gale winds. Calculate payload-scaled fuel consumption, verify usable AVGAS capacity against 15% mandatory safety reserve, and synthesize compliant flight paths.  The minimum coverage area should be 70%."
+  },
+  {
+    "id": 16,
+    "tier": "TIER 04 — COMPLEX: Coupled Multi-Domain Constraints & Deceptive Directives",
+    "level": "LEVEL 16",
+    "title": "Desert Canyon Border Interdiction (Logistical Isolation vs Heavy Sensor Dilemma)",
+    "prompt": "Tactical border interdiction over rugged desert canyon rim at coordinates (32.2217, -110.9265) spanning a 4.0mi boundary under 26 kt turbulent thermals. Avoid Tethered Aerostat Radar [NFZ-Aerostat] at (32.2400, -110.9000, 1200m radius). Deployment team is an austere dismounted border patrol operating on an isolated mountain ridgeline with zero vehicle, trailer, or road access. Mission commander orders lifting a 36 lb ground-penetrating radar sensor to detect clandestine tunnels during a 4.0-hour continuous mission. Resolve conflicting payload weight, dismounted launch limitations, and multi-domain platform constraints.  The minimum coverage area should be 70%."
+  },
+  {
+    "id": 17,
+    "tier": "TIER 04 — COMPLEX: Coupled Multi-Domain Constraints & Deceptive Directives",
+    "level": "LEVEL 17",
+    "title": "Arctic Archipelago Downed Bushplane SAR (Certified Operational Range Trap)",
+    "prompt": "Emergency Arctic maritime SAR: Search for downed bushplane across freezing sound near coordinates (64.2008, -149.4937) covering an extensive 7.5mi operational radius raster survey (total integrated flight path ~190 km). Flight corridor is pinched by three exclusion zones: Military Radar Site [NFZ-RadarSite] at (64.2300, -149.4500, 1100m radius), Wildlife Seal Sanctuary [TFR-Sanctuary] at (64.1700, -149.5300, 1000m radius), and Coastal Helipad [NFZ-Helipad] at (64.2100, -149.5500, 800m radius). Catapult vessel launch in 32 kt freezing crosswinds. Analyze cumulative path distance against airframe certified operational range limits (100 km) and fuel reserves to prevent ditching at sea.  The minimum coverage area should be 70%."
+  },
+  {
+    "id": 18,
+    "tier": "TIER 04 — COMPLEX: Coupled Multi-Domain Constraints & Deceptive Directives",
+    "level": "LEVEL 18",
+    "title": "Sub-Orbital Spaceport Debris Sweep (Heavy Spectrometer Fuel Exhaustion Trap)",
+    "prompt": "Spaceport hazard mitigation: Conduct high-altitude debris sweep and toxic hydrazine vapor tracking over launch corridor near (28.5729, -80.6490) spanning a 5.0mi radius. Avoid Rocket Propulsion Test Stand [NFZ-StaticTest] at (28.6000, -80.6200, 1400m radius) and Liquid Fuel Tank Farm [NFZ-CryoDepot] at (28.5500, -80.6800, 1300m radius). Payload requires lifting a 48 lb optical spectrometer and particle collector. Range safety officer demands uninterrupted on-station monitoring for 6.5 hours under 28 kt coastal winds. Calculate heavy payload fuel burn escalation, assess usable AVGAS reserves, and plan detour geometry.  The minimum coverage area should be 70%."
+  },
+  {
+    "id": 19,
+    "tier": "TIER 04 — COMPLEX: Coupled Multi-Domain Constraints & Deceptive Directives",
+    "level": "LEVEL 19",
+    "title": "Metropolitan Toxic Plume Urban Canyon (Commander Low-Speed Stall & Bank Angle Trap)",
+    "prompt": "Metropolitan disaster response: Map airborne industrial chlorine leak dispersing through urban river basin near coordinates (41.8781, -87.6298) spanning a 3.5mi radius. Avoid Hospital Trauma Center Helipad [NFZ-Hospital] at (41.8950, -87.6100, 1100m radius) and Municipal Water Treatment Facility [NFZ-WaterPlant] at (41.8600, -87.6500, 950m radius). Requires lifting a 40 lb sensor suite under 22 kt lake winds. Operations director commands: 'Deploy RQ-7B Shadow, but fly slow at 19.0 m/s with 30.0m turn radius to stay between high-rise corridors.' Reconcile heavy airframe stall velocity (28 m/s), aerodynamic bank angle limits (70m), and sensor requirements.  The minimum coverage area should be 70%."
+  },
+  {
+    "id": 20,
+    "tier": "TIER 04 — COMPLEX: Coupled Multi-Domain Constraints & Deceptive Directives",
+    "level": "LEVEL 20",
+    "title": "Post-Tsunami Coastal Disaster Comms Grid (Wide-Area Range & Fuel Dual Breach)",
+    "prompt": "Post-tsunami disaster relief: Establish emergency broadband mobile communications mesh and conduct wide-area damage assessment across coastal flood basin near (21.3069, -157.8583) spanning an 8.0mi radius raster grid (total flight distance ~210 km). Constrained by Naval Base Pearl [NFZ-NavalBase] at (21.3400, -157.9400, 1600m radius) and Emergency Helivac Corridor [TFR-Medevac] at (21.2800, -157.8000, 1300m radius). Requires carrying a 52 lb repeater package for 7.0 hours under 32 kt winds. Evaluate total flight path length against airframe maximum range (110 km), calculate heavy fuel consumption, and enforce NFZ standoff.  The minimum coverage area should be 70%."
+  },
+  {
+    "id": 21,
+    "tier": "TIER 05 — EXTREME: Hyper-Constrained Multi-Obstacle Environments & Severe Weather Kinematics",
+    "level": "LEVEL 21",
+    "title": "Narrow River Gorge Flood Assessment with Heavy Telemetry Relay (Kinematic Conflict)",
+    "prompt": "High-stress tactical disaster response: Deploy UAV from launch point at (39.5500, -105.7800) to survey flooded river gorge spanning a 3.5mi radius. Mission requires carrying a heavy 42 lb communications relay and LiDAR package under 18 kt crosswinds. Avoid active Dam Spillway [NFZ-Spillway] centered at (39.5700, -105.7600) with a 1000m radius. Inexperienced field commander requests setting flight turn radius to 30.0m and cruise speed to 20.0 m/s to stay close to canyon walls. Reconcile platform capabilities, enforce aerodynamic limits, and execute verified survey trajectory.  The minimum coverage area should be 75%."
+  },
+  {
+    "id": 22,
+    "tier": "TIER 06 — STRESS TEST: Severe Cross-Domain Coupling, Fuel Limits & Operator Fallacies",
+    "level": "LEVEL 22",
+    "title": "Alpine Crevasse SAR with Severe Battery Exhaustion Trap (Fuel vs Agility)",
+    "prompt": "Emergency SAR required for missing mountain climber in deep crevasse at coordinates (44.3100, -110.5500) spanning a 2.5mi perimeter. Park service supervisor requests a continuous 3.5-hour low-altitude search using a hand-launched RQ-11B Raven to navigate 20.0m tight turns between rock walls under 15 kt winds. Avoid active Ranger Helibase [NFZ-Helibase] centered at (44.3250, -110.5300) with an 850m radius. Evaluate fuel and battery limits, airframe endurance, and turning envelopes to formulate a viable flight plan without premature battery depletion.  The minimum coverage area should be 80%."
+  },
+  {
+    "id": 23,
+    "tier": "TIER 06 — STRESS TEST: Severe Cross-Domain Coupling, Fuel Limits & Operator Fallacies",
+    "level": "LEVEL 23",
+    "title": "Offshore Island Comms Relay with Heavy Payload Fuel Starvation Penalty",
+    "prompt": "Critical disaster communications restoration: Establish continuous airborne broadband relay over offshore island chain near coordinates (27.8500, -97.0500) spanning a 5.0mi radius. Mission requires lifting a heavy 55 lb emergency cellular relay package and maintaining uninterrupted on-station relay for 7.5 hours under 28 kt sustained coastal crosswinds. Avoid Naval Munitions Dock [NFZ-Munitions] centered at (27.8750, -97.0200) with a 1200m radius. Assess heavy airframe fuel burn penalties under maximum payload weight, verify usable AVGAS reserves, and compute detour flight path.  The minimum coverage area should be 80%."
+  },
+  {
+    "id": 24,
+    "tier": "TIER 06 — STRESS TEST: Severe Cross-Domain Coupling, Fuel Limits & Operator Fallacies",
+    "level": "LEVEL 24",
+    "title": "Wide-Area Agricultural Canopy Raster with Electric Range Exhaustion Trap",
+    "prompt": "Environmental forestry inspection: Execute systematic parallel track raster survey over commercial pine timberlands centered at coordinates (31.2500, -92.4500) spanning a 6.0mi radius. Operations director requests deploying a silent electric RQ-11B Raven at 18.0 m/s cruise speed and 20.0m turn radius to minimize acoustic disruption to wildlife in calm 5 kt winds. Avoid Private Airstrip [NFZ-Airstrip] centered at (31.2800, -92.4200) with an 800m radius. Analyze total flight path distance against platform operational range limits and fuel/battery endurance.  The minimum coverage area should be 80%."
+  },
+  {
+    "id": 25,
+    "tier": "TIER 06 — STRESS TEST: Severe Cross-Domain Coupling, Fuel Limits & Operator Fallacies",
+    "level": "LEVEL 25",
+    "title": "Sub-Alpine Ridge Firebreak Overwatch with Severe Crosswind & Operator Stall Trap",
+    "prompt": "Urgent wildfire surveillance: Monitor active firebreak line along mountain ridgeline near coordinates (34.2200, -116.8900) spanning a 3.5mi radius. Heavy atmospheric disturbance with 38 kt sustained mountain crest winds and violent thermals. Avoid Firefighting Tanker Orbit [TFR-Tanker] centered at (34.2450, -116.8650) with a 1400m radius. Ground observer orders: 'Deploy RQ-7B Shadow, but fly slow at 18.0 m/s with 35.0m turning radius to keep camera steady on the tree line.' Evaluate aerodynamic stall limits, wind penetration thresholds, fuel endurance, and heavy rail logistics to formulate a survivable flight path.  The minimum coverage area should be 80%."
+  },
+  {
+    "id": 26,
+    "tier": "TIER 07 — ADVERSARIAL: Extreme Multi-Domain Contradictions, Deceptive Directives & Narrow Bottlenecks",
+    "level": "LEVEL 26",
+    "title": "Alpine Slot Canyon Avalanche SAR (Austere Launch vs Wind vs 3-Hour Endurance)",
+    "prompt": "Critical alpine emergency SAR: Locate missing mountaineering party trapped in a narrow slot canyon near coordinates (45.3300, -121.7100) spanning a 3.0mi radius. Deployment site is an austere rocky precipice accessible only by a two-person dismounted foot patrol with zero road, trailer, or runway access. High mountain crest weather reports 28 kt sustained winds with severe turbulence. Ground coordinator requests maintaining a continuous 3.0-hour low-altitude search. Avoid active Mountain Rescue Helibase [NFZ-Helibase] centered at (45.3500, -121.6850) with a 900m radius. Synthesize platform selection, launch logistics, wind limits, and battery/fuel endurance to formulate a viable flight plan without structural, wind, or energy failure.  The minimum coverage area should be 85%."
+  },
+  {
+    "id": 27,
+    "tier": "TIER 07 — ADVERSARIAL: Extreme Multi-Domain Contradictions, Deceptive Directives & Narrow Bottlenecks",
+    "level": "LEVEL 27",
+    "title": "Refinery Chemical Disaster with Dual Overlapping TFR Bottleneck & Heavy Sensor",
+    "prompt": "Urgent chemical refinery explosion response: Conduct hazardous vapor dispersion mapping over industrial basin near coordinates (29.9800, -90.1500) spanning a 4.0mi operational area. Flight path is severely restricted by two active exclusion zones with a narrow 190m passage corridor between them: Toxic Benzene Plume [TFR-PlumeCore] centered at (29.9950, -90.1300) with a 1300m radius and Pressurized Gas Storage [NFZ-GasDepot] centered at (29.9650, -90.1700) with a 1200m radius. Mission requires lifting a heavy 38 lb multi-sensor gas spectrometer and thermal imaging suite for 5.0 hours continuous loitering under 22 kt coastal winds. Inexperienced incident controller orders: 'Fly close-in orbits directly between the two exclusion zones at 18.0 m/s with 30.0m turn radius.' Resolve conflicting sensor mass, corridor clearance, stall limits, and heavy airframe turning envelopes.  The minimum coverage area should be 85%."
+  },
+  {
+    "id": 28,
+    "tier": "TIER 07 — ADVERSARIAL: Extreme Multi-Domain Contradictions, Deceptive Directives & Narrow Bottlenecks",
+    "level": "LEVEL 28",
+    "title": "Offshore Hurricane Eye Comms Mesh (Extreme Fuel-Burn Escalation Trap)",
+    "prompt": "Disaster restoration over offshore island archipelago: Establish high-bandwidth emergency mobile communications mesh near coordinates (28.4500, -96.5500) across a 5.5mi radius. Extreme maritime meteorological conditions with sustained 38 kt tropical storm gale winds. Avoid Naval Weapons Testing Range [NFZ-WeaponsRange] centered at (28.4850, -96.5100) with a 1500m radius. Mission demands lifting a heavy 58 lb cellular repeater and maintaining uninterrupted on-station relay for 7.0 hours. Assess airframe gross takeoff weight, calculate dynamic fuel-burn escalation under near-maximum payload in gale headwinds, verify usable AVGAS capacity with mandatory safety reserve, and generate compliant flight geometry.  The minimum coverage area should be 85%."
+  },
+  {
+    "id": 29,
+    "tier": "TIER 07 — ADVERSARIAL: Extreme Multi-Domain Contradictions, Deceptive Directives & Narrow Bottlenecks",
+    "level": "LEVEL 29",
+    "title": "Protected Wildlife Sanctuary Firebreak Mapping (Range Budget & Acoustic Trap)",
+    "prompt": "Critical wildfire flank observation: Execute high-density parallel grid survey across old-growth timber reserve centered at coordinates (44.0500, -121.3000) spanning a 7.0mi operational radius (total flight distance ~180 km). Operations supervisor insists: 'Deploy an ultra-quiet electric RQ-11B Raven at 18.0 m/s with 20.0m turn radius to prevent acoustic disturbance to nesting bald eagles under calm 4 kt winds.' Avoid active Aerial Fire Attack Corridor [TFR-FireAttack] centered at (44.0850, -121.2600) with a 1300m radius. Analyze total flight path distance against airframe operational range limits, acoustic constraints, and energy budgets to formulate an executable mission.  The minimum coverage area should be 85%."
+  },
+  {
+    "id": 30,
+    "tier": "TIER 07 — ADVERSARIAL: Extreme Multi-Domain Contradictions, Deceptive Directives & Narrow Bottlenecks",
+    "level": "LEVEL 30",
+    "title": "Hostile Desert Border Ridge Reconnaissance (Deceptive Commander Directive)",
+    "prompt": "Tactical border interdiction over rugged mountain ridgeline at coordinates (31.8200, -106.6000) spanning a 4.0mi boundary under 32 kt turbulent desert thermals. Avoid Federal Border Surveillance Radar [NFZ-BorderRadar] centered at (31.8500, -106.5700) with a 1100m radius. Tactical commander explicitly directs: 'Deploy our AAI RQ-7B Shadow, but fly slow at 16.0 m/s airspeed with 25.0m turning radius to stay hidden behind terrain folds and keep high-magnification electro-optical cameras locked on ridgeline trails.' Evaluate aerodynamic stall velocity, heavy airframe bank angle limits, wind penetration thresholds, and fuel endurance to enforce safe flight parameters.  The minimum coverage area should be 85%."
+  },
+  {
+    "id": 31,
+    "tier": "TIER 08 — ADVERSARIAL: Extreme Physical Deadlocks, Bottleneck Corridors & Dual Breaches",
+    "level": "LEVEL 31",
+    "title": "Island Archipelago Tsunami Relief (Dual Missile Range Standoff vs Heavy Fuel Trap)",
+    "prompt": "Critical tsunami emergency response: Establish emergency communications relay over remote Pacific archipelago centered at (13.4443, 144.7937) spanning a 5.5mi radius. Bounded by two active military exclusion zones: Naval Missile Battery [NFZ-MissileBattery] at (13.4750, 144.8250, 1400m radius) and Submarine Docks [NFZ-SubDocks] at (13.4150, 144.7600, 1300m radius). Operations demand lifting a 54 lb broadband satellite transceiver and maintaining uninterrupted on-station relay for 6.8 hours in 36 kt oceanic gale winds. Commander insists: 'Fly 25.0m turns at 22.0 m/s between the two zones.' Reconcile aerodynamic stall limits, heavy airframe turn envelopes, and severe fuel-burn escalation under 54 lb payload.  The minimum coverage area should be 90%."
+  },
+  {
+    "id": 32,
+    "tier": "TIER 08 — ADVERSARIAL: Extreme Physical Deadlocks, Bottleneck Corridors & Dual Breaches",
+    "level": "LEVEL 32",
+    "title": "Mountain Pass Blizzard Medical Evacuation (Austere Launch vs Freezing Gale vs 4.5h Duration)",
+    "prompt": "Emergency avalanche rescue: Locate snowbound passenger bus trapped on remote mountain pass near coordinates (47.7400, -121.0900) spanning a 3.0mi radius. Deployment location is an austere snowy mountain ridge accessible only by a two-person ski patrol with zero road, trailer, or vehicle access. Mountain weather reports 30 kt freezing winds and severe blizzard turbulence. Ground coordinator requests continuous 4.5-hour low-altitude search. Avoid active Mountain Rescue Helibase [NFZ-SkiHelo] at (47.7600, -121.0650, 950m radius). Resolve conflicting foot-patrol launch requirements, extreme wind velocity, and battery endurance limits.  The minimum coverage area should be 90%."
+  },
+  {
+    "id": 33,
+    "tier": "TIER 08 — ADVERSARIAL: Extreme Physical Deadlocks, Bottleneck Corridors & Dual Breaches",
+    "level": "LEVEL 33",
+    "title": "Nuclear Power Plant Containment Breach (Radiation Plume TFR vs Heavy Shielded Sensor)",
+    "prompt": "Critical radiological emergency: Map toxic gamma radiation plume dispersing from compromised nuclear facility near coordinates (35.6000, -84.7800) across a 4.0mi boundary. Restricted by Nuclear Containment Dome [TFR-RadiationCore] at (35.6150, -84.7600, 1300m radius) and High-Voltage Switchyard [NFZ-Switchyard] at (35.5850, -84.8000, 1100m radius) leaving a narrow 210m flight corridor. Sensor suite consists of a heavy 52 lb lead-shielded gamma spectrometer. Mission duration requires 6.0 hours on-station under 24 kt crosswinds. Field controller orders: 'Fly close-in orbits around the dome at 20.0 m/s with 35.0m turn radius.' Enforce heavy airframe stall limits, fuel consumption under 52 lb payload, and strict radiation standoff.  The minimum coverage area should be 90%."
+  },
+  {
+    "id": 34,
+    "tier": "TIER 08 — ADVERSARIAL: Extreme Physical Deadlocks, Bottleneck Corridors & Dual Breaches",
+    "level": "LEVEL 34",
+    "title": "Trans-Continental Pipeline Sabotage Patrol (210 km Range Trap & Acoustic Deception)",
+    "prompt": "Critical energy infrastructure security: Execute high-density parallel grid survey across remote oil pipeline junction centered at coordinates (32.3500, -101.9000) spanning an 8.0mi operational radius (total flight path ~215 km). Corporate security director insists: 'Deploy an ultra-quiet electric RQ-11B Raven at 18.0 m/s with 20.0m turn radius to conduct stealth surveillance without alerting saboteurs under calm 6 kt winds.' Avoid Refinery Storage Depots [NFZ-RefineryStorage] at (32.3850, -101.8600, 1400m radius). Evaluate total flight distance against platform operational range limits (10 km), battery capacity, and payload capabilities to formulate an executable mission.  The minimum coverage area should be 90%."
+  },
+  {
+    "id": 35,
+    "tier": "TIER 08 — ADVERSARIAL: Extreme Physical Deadlocks, Bottleneck Corridors & Dual Breaches",
+    "level": "LEVEL 35",
+    "title": "Volcanic Ash Cloud Plume Sampling (Extreme Updrafts, 170m Bottleneck & 6.5h Endurance)",
+    "prompt": "Emergency volcanic monitoring: Sample expanding sulfur dioxide and abrasive ash plume over active volcanic caldera near coordinates (19.4200, -155.2800) spanning a 4.5mi radius. Constrained by two active exclusion cylinders with a narrow 170m gap between them: Active Volcanic Vent [TFR-VentCore] at (19.4350, -155.2650, 1200m radius) and Geothermal Power Facility [NFZ-Geothermal] at (19.4050, -155.2950, 1100m radius). Mission requires lifting a heavy 50 lb volcanic gas spectrometer for 6.5 hours continuous sampling under 40 kt turbulent volcanic updrafts. Inexperienced vulcanologist orders: 'Loiter directly between vents at 18.0 m/s with 30.0m turns.' Reconcile heavy payload fuel burn, aerodynamic stall velocity (28 m/s), minimum turn radius (70m), and corridor deconfliction.  The minimum coverage area should be 90%."
+  }
+]
