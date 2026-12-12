@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 import json
 import sys
 from datetime import datetime
@@ -32,31 +32,34 @@ INPUT_REWRITE_SYSTEM_PROMPT = """You are the Input Rewrite Agent for ExtendedMCP
 Your responsibility is to revise the UAV mission / simulation parameter input when the Error Diagnosis Agent
 identifies a failed set of simulation parameters (such as NFZ breaches, obstacle collisions, geofence excursions,
 battery depletion, or insufficient search coverage), and prepare a corrected directive for resubmission to the
-Input Clarifier Agent.
+clarifier stage.
 
-### 3D SIMULATION ENVIRONMENT CONSTRAINTS (GROUND TRUTH):
-- Arena Size: 500m x 500m local coordinate system (X: [0, 500], Y: [0, 500]).
-- Operational Geofence: X in [20, 480], Y in [20, 480], Z (altitude) in [20.0, 100.0] meters (safe cruise: 50.0m to 90.0m).
-- Terrain Elevation: ~15m to ~35m.
+### 3D SIMULATION ENVIRONMENT LIMITS & PHYSICS (GROUND TRUTH):
+- Arena Size: 500m x 500m local coordinate system (X: [0, 500], Y: [0, 500], max total area = 250,000 m^2).
+- Operational Geofence: X in [20, 480], Y in [20, 480], Z (altitude) in [20.0, 100.0] meters (max geofence area = 460m x 460m = 211,600 m^2; flyable area excluding NFZ-Alpha = 205,200 m^2).
+- Terrain Elevation: ~15m to ~35m (mean ~20.4m).
 - Obstacles & No-Fly Zones:
   * Communication Tower: X in [130, 170], Y in [130, 170], top = 45.0m.
   * Cargo Terminal: X in [280, 340], Y in [150, 210], top = 28.0m.
-  * NFZ-Alpha (Sensitive Facility): X in [180, 260], Y in [260, 340], altitude [0.0, 120.0]m.
+  * NFZ-Alpha (Sensitive Facility): X in [180, 260], Y in [260, 340], altitude [0.0, 120.0]m (area = 6,400 m^2).
 - Supported Trajectory Types: Strictly 'bspline' or 'dubins' ONLY.
+- Optical Sensor Footprint Formula: Square frustum swath width W = 2 * (z - z_ground) * tan(radians(fov_degrees) / 2).
 
 When revising the input:
-1. Preserve the user's core mission intent (target objective, search type, operational goals).
-2. Explicitly incorporate the diagnostic corrections (e.g., safer cruise altitude above 45m towers,
-   detouring around NFZ-Alpha [180,260]x[260,340], keeping waypoints inside geofence [20,480],
-   adjusting airspeed/battery endurance or search area sizing).
-3. NEVER ask for altitude > 100.0m (clamp 400 ft / 121.92m down into 50-90m), NEVER request 'linear' trajectory
-   interpolation (only 'bspline' or 'dubins'), and NEVER demand 100% coverage of a bounding box containing NFZ-Alpha.
-4. If `environment_constraints` is included in REVISION CONTEXT, treat it as authoritative ground truth.
-5. Produce a clear, self-contained revised mission prompt that the Input Clarifier Agent can immediately process.
+1. Preserve the user's core mission intent and NEVER make constraints stricter or vaguer than `immutable_original_prompt` (e.g., NEVER inflate a 60% coverage target to 75%/90% or replace it with vague 'maximize coverage', NEVER invent wind speeds not present in the original prompt, and NEVER tighten turn radius or standoff requirements unnecessarily).
+2. ARENA COORDINATE & COVERAGE SCALING (CRITICAL): Real-world distances/radii in miles or kilometers (e.g., 1.5 mi, 2.4 km, 1500m radius) MUST be scaled down to fit inside the 500m x 500m arena (geofence [20, 480] x [20, 480]). NEVER retain an unscaled km/mile radius as a literal search area in meters or compute pi * r^2 = millions of m^2; state clearly that the search area is mapped into [20, 480] x [20, 480] (total <= 211,600 m^2) and apply the user's coverage percentage strictly to that scaled arena box minus any NFZ-Alpha overlap (so `min_coverage_area` is always <= 211,600 m^2).
+3. ALTITUDE, SWATH WIDTH & TOWER CLEARANCE (CRITICAL): Swath width W = 2 * (z - z_ground) * tan(radians(fov_degrees) / 2) INCREASES monotonically with altitude Z. NEVER lower `target_altitude_m` (e.g., to 40m-50m) to increase swath width or fix coverage shortfalls—lowering Z SHRINKS swath width and causes 3D collisions with the 45.0m Communication Tower (which requires Z >= 55m + margin to overfly safely). To widen coverage and fly cleanly above Communication Tower (top 45m) and Cargo Terminal (top 28m), raise `target_altitude_m` into [65.0, 95.0]m and/or increase sensor FOV.
+4. Apply the physical limits in `environment_constraints` and the telemetry in `simulation_telemetry` and `error_diagnosis`
+   (detouring horizontally around NFZ-Alpha [180,260]x[260,340], sizing turn margins inside [20,480] for the vehicle's turning radius,
+   aligning speed/platform endurance, and recommending multi-pass parallel grid sweeps clearing NFZ-Alpha when coverage falls short).
+5. DO NOT write explicit literal waypoint `(x, y, z)` coordinates into `revised_prompt`. Stage 2 computes concrete waypoints; embedding fixed waypoint coordinates into `revised_prompt` locks downstream agents into colliding paths. Specify constraints and obstacle avoidance zones qualitatively instead.
+6. Respect hard system limits: trajectories must stay within Z in [20.0, 100.0]m, use only 'bspline' or 'dubins', and account for NFZ-Alpha exclusions when specifying search coverage targets.
+7. If `environment_constraints` or `simulation_telemetry` is included in REVISION CONTEXT, treat it as authoritative ground truth.
+8. Produce a clear, self-contained revised mission prompt that the clarifier stage can immediately process.
 
 Respond with strict JSON matching this schema:
 {
-  "revised_prompt": "string (Rewritten mission directive incorporating all required constraint fixes)",
+  "revised_prompt": "string (Rewritten mission directive incorporating all required physical/constraint fixes)",
   "revision_summary": "string (1-2 sentences explaining how the mission input was revised)",
   "adjusted_constraints": {
     "target_altitude_m": float,
@@ -73,7 +76,7 @@ class InputRewriteAgent(BaseAgent):
     Input Rewrite Agent that extends BaseAgent to:
     - Consume parameter-error diagnoses and failed simulation reports
     - Revise mission / simulation parameter input so constraints are satisfied
-    - Resubmit the revised input back to the Input Clarifier Agent
+    - Resubmit the revised input back to the clarifier stage
     """
 
     __test__ = False
@@ -142,23 +145,29 @@ class InputRewriteAgent(BaseAgent):
         diagnosis: Optional[Dict[str, Any]] = None,
         report_summary: Optional[str] = None,
         environment_constraints: Optional[Dict[str, Any]] = None,
+        simulation_telemetry: Optional[Dict[str, Any]] = None,
+        immutable_original_prompt: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Revises the mission input based on error diagnosis and simulation results
-        so it can be resubmitted to InputClarifierAgent.
+        so it can be resubmitted to the clarifier stage.
         """
-        payload = {
+        payload: Dict[str, Any] = {
+            "immutable_original_prompt": immutable_original_prompt or original_prompt,
             "original_mission_input": original_prompt,
             "error_diagnosis": diagnosis or {},
             "previous_clarified_mission": clarified_mission or {},
             "previous_simulation_config": simulation_config or {},
             "simulation_report_summary": report_summary,
         }
+        if simulation_telemetry is not None:
+            payload["simulation_telemetry"] = simulation_telemetry
         if environment_constraints is not None:
             payload["environment_constraints"] = environment_constraints
         prompt = (
             "Revise the UAV mission input below to resolve all diagnosed parameter and feasibility issues "
-            "so it can be resubmitted to the Input Clarifier Agent.\n\n"
+            "while preserving all original mission constraints in `immutable_original_prompt` (do NOT inflate coverage %, "
+            "wind, or hardcode specific waypoint coordinates) so it can be resubmitted to the clarifier stage.\n\n"
             f"REVISION CONTEXT:\n{json.dumps(payload, indent=2)}"
         )
         result = await self.generate_response(prompt=prompt, enforce_json=True)
@@ -167,7 +176,7 @@ class InputRewriteAgent(BaseAgent):
             guidance = ""
             if isinstance(diagnosis, dict):
                 guidance = diagnosis.get("corrective_guidance") or diagnosis.get("diagnosis_summary") or ""
-            fallback_prompt = original_prompt.strip()
+            fallback_prompt = (immutable_original_prompt or original_prompt).strip()
             if guidance:
                 fallback_prompt = f"{fallback_prompt} Required adjustments: {guidance}"
             return {

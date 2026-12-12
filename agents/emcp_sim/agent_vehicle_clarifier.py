@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 import json
 import sys
 from datetime import datetime
@@ -32,9 +32,9 @@ and infer detailed vehicle performance parameters, including:
 
 ### SIMULATION PROPULSION / BATTERY MAPPING REFERENCE:
 Map the selected UAV platform from aircraft_specifications.txt into 3D simulation battery/propulsion equivalents:
-- Group 1 (AeroVironment RQ-11B Raven): capacity_wh ~ 60.0 to 75.0 Wh, power_consumption_watts ~ 140.0 to 160.0 W, reserve_ratio ~ 0.20, min_turning_radius_m ~ 15.0 to 25.0 m, nominal_cruising_speed_mps ~ 18.0 m/s.
-- Group 2 (Boeing Insitu ScanEagle): capacity_wh ~ 120.0 to 200.0 Wh, power_consumption_watts ~ 160.0 to 180.0 W, reserve_ratio ~ 0.20, min_turning_radius_m ~ 40.0 to 65.0 m, nominal_cruising_speed_mps ~ 28.0 m/s.
-- Group 3 (AAI RQ-7B Shadow): capacity_wh ~ 300.0 to 500.0 Wh, power_consumption_watts ~ 250.0 to 350.0 W, reserve_ratio ~ 0.20, min_turning_radius_m ~ 70.0 to 120.0 m, nominal_cruising_speed_mps ~ 45.0 m/s (stall 28.0 m/s).
+- Group 1 (AeroVironment RQ-11B Raven): capacity_wh ~ 60.0 to 75.0 Wh, power_consumption_watts ~ 140.0 to 160.0 W, reserve_ratio ~ 0.20, min_turning_radius_m ~ 15.0 to 25.0 m, nominal_cruising_speed_mps ~ 18.0 m/s, nominal_sensor_fov_degrees ~ 70.0 deg.
+- Group 2 (Boeing Insitu ScanEagle): capacity_wh ~ 120.0 to 200.0 Wh, power_consumption_watts ~ 160.0 to 180.0 W, reserve_ratio ~ 0.20, min_turning_radius_m ~ 40.0 to 65.0 m, nominal_cruising_speed_mps ~ 28.0 m/s, nominal_sensor_fov_degrees ~ 72.0 deg.
+- Group 3 (AAI RQ-7B Shadow): capacity_wh ~ 300.0 to 500.0 Wh, power_consumption_watts ~ 250.0 to 350.0 W, reserve_ratio ~ 0.20, min_turning_radius_m ~ 70.0 to 120.0 m, nominal_cruising_speed_mps ~ 45.0 m/s (stall 28.0 m/s), nominal_sensor_fov_degrees ~ 75.0 deg.
 
 Respond with strict JSON matching this schema:
 {
@@ -55,6 +55,7 @@ Respond with strict JSON matching this schema:
     "max_endurance_hours": float,
     "max_operational_range_km": float,
     "payload_capacity_lbs": float,
+    "nominal_sensor_fov_degrees": float,
     "energy_type": "string",
     "deployment_method": "string"
   },

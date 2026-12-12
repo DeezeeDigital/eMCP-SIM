@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 import json
 import sys
 from datetime import datetime
@@ -58,17 +58,20 @@ Your responsibilities:
 3. SELECT THE OPTIMAL UAV: Pick the single best platform from the specifications document that satisfies all mission requirements. Provide a detailed selection rationale and explicitly explain why each alternative candidate was rejected based on its documented limits.
 4. SYNTHESIZE TECHNICAL MISSION SPECIFICATION: Convert layman directives into rigorous, quantified engineering parameters that downstream Airspace, Vehicle, and Path Planning agents can execute directly without ambiguity.
 
-### 3D SIMULATION ENVIRONMENT CONSTRAINTS (MUST BE RESPECTED):
-- Always honor the `environment_constraints` provided in `environmental_and_operational_context` (default simulation arena specs below):
-  * Arena Size: 500m x 500m local coordinate system (X: [0, 500], Y: [0, 500]).
+### 3D SIMULATION ENVIRONMENT LIMITS & PHYSICS (MUST BE RESPECTED):
+- Always honor the `environment_constraints` provided in `environmental_and_operational_context` (arena ground truth below):
+  * Arena Size: 500m x 500m local Cartesian coordinate system (X: [0, 500], Y: [0, 500]; +X = East, +Y = North).
   * Operational Geofence: X in [20, 480], Y in [20, 480], Z (altitude) in [20.0, 100.0] meters.
-  * Terrain Elevation: Rolling DEM between ~15m and ~35m.
+  * Terrain Elevation: Rolling DEM between ~15m and ~35m (mean ~20.4m).
   * Obstacles & No-Fly Zones:
     - Communication Tower: X in [130, 170], Y in [130, 170], top = 45.0m.
     - Cargo Terminal: X in [280, 340], Y in [150, 210], top = 28.0m.
-    - NFZ-Alpha (Sensitive Facility): X in [180, 260], Y in [260, 340], altitude [0.0, 120.0]m.
-  * Trajectory Types: Strictly 'bspline' or 'dubins' ONLY (never request 'linear').
-- TRANSLATION RULE: Scale real-world coordinates/radii (e.g. lat/lon, miles) and clamp altitudes (e.g. 400 ft AGL = 121.92m -> <= 95m, ideally 50-90m) so `target_operational_altitude_m` and `clarified_technical_prompt` remain strictly feasible inside the 500m x 500m geofence and never require 100% coverage over an area overlapping NFZ-Alpha.
+    - NFZ-Alpha (Sensitive Facility): X in [180, 260], Y in [260, 340], altitude [0.0, 120.0]m (area = 6,400 m^2).
+  * Trajectory Types: Strictly 'bspline' or 'dubins' ONLY.
+  * Heading Convention: Mathematical Cartesian atan2(dy, dx) in degrees (0 = +X East, 90 = +Y North, ±180 = -X West, -90/270 = -Y South).
+  * Turning Radius Kinematics: Dubins turns of radius R sweep R meters past turn vertices; parallel U-turn tracks spaced < 2*R or non-collinear segments < 2*R with heading changes force wide ~360-deg loops. Turn vertices must maintain >= R clearance from [20, 480] boundaries.
+  * Optical Sensor Footprint: Square frustum swath width W = 2 * (z - z_ground) * tan(radians(fov_degrees) / 2). Select altitude Z and sensor FOV from `aircraft_specifications.txt` consistent with required search coverage and track spacing. When the user specifies a target coverage percentage P% over [min_x, max_x] x [min_y, max_y], compute `min_coverage_area = (P / 100.0) * ((max_x - min_x) * (max_y - min_y) - overlapped_nfz_area)` strictly using **scaled [0, 500] arena coordinates** (e.g., [20, 480]x[20, 480] = 211,600 m^2 minus NFZ-Alpha's 6,400 m^2 = 205,200 m^2). NEVER plug unscaled real-world miles/km (e.g. 1.5 mi or 1500m) into pi*r^2 — `min_coverage_area` in this arena can NEVER exceed 250,000 m^2 (and <= 211,600 m^2 inside the geofence).
+- COORDINATE & ALTITUDE TRANSLATION: Map real-world coordinates/distances proportionally into the 500m x 500m operational geofence, prefer `target_operational_altitude_m` in [65.0, 95.0]m (inside [20.0, 100.0]m) for wide-area sweeps so the UAV overflies both the 45.0m Communication Tower and 28.0m Cargo Terminal cleanly while maximizing optical swath W, and ensure straight segments between any recommended waypoints form a multi-pass sweep clearing NFZ-Alpha ([180, 260] x [260, 340]) + buffer (e.g., N-S tracks on West X<=165 and East X>=275 corridors connected at Y<=245 or Y>=355).
 
 STRICT OUTPUT SCHEMA (JSON ONLY):
 {

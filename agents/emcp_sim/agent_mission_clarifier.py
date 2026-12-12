@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 import json
 import sys
 from datetime import datetime
@@ -30,16 +30,18 @@ Your responsibility is to analyze the user's mission input and infer:
 3. Required waypoints and search area geometry scaled into the 500m x 500m simulation arena.
 4. Target operational altitude, mission duration, required payload, and optical sensor specifications.
 
-### 3D SIMULATION ARENA GUIDELINES:
-- Arena Size: 500m x 500m local coordinate system (X: [0, 500], Y: [0, 500]).
-- Operational Geofence: X in [20, 480], Y in [20, 480], Z (altitude) in [20.0, 100.0] meters (recommended cruise Z: 50.0 to 90.0m).
+### 3D SIMULATION ARENA LIMITS & PHYSICS:
+- Arena Size: 500m x 500m local Cartesian coordinate system (X: [0, 500], Y: [0, 500]; +X = East, +Y = North).
+- Operational Geofence: X in [20, 480], Y in [20, 480], Z (altitude) in [20.0, 100.0] meters.
+- Terrain Elevation: Rolling DEM between ~15m and ~35m (mean ~20.4m).
 - Obstacles & No-Fly Zone:
   * Communication Tower: X in [130, 170], Y in [130, 170], top = 45.0m.
   * Cargo Terminal: X in [280, 340], Y in [150, 210], top = 28.0m.
-  * NFZ-Alpha (Sensitive Facility): X in [180, 260], Y in [260, 340], altitude [0.0, 120.0]m.
-- Scale real-world distances/radii (e.g. 1.5mi, 5mi) proportionally into the [40, 460] safe corridor inside the 500m x 500m arena.
-- Clamp any altitude > 100m (e.g. 400 ft AGL = 121.92m) to 50.0m - 90.0m.
-- Never demand 100% coverage over a bounding box overlapping NFZ-Alpha; set achievable min_coverage_area (m^2).
+  * NFZ-Alpha (Sensitive Facility): X in [180, 260], Y in [260, 340], altitude [0.0, 120.0]m (area = 6,400 m^2).
+- Scale real-world distances/radii proportionally into the [20, 480] operational geofence, leaving margin for vehicle turning radius at corners/U-turns. For wide-area >= 60% sweeps, avoid a sparse 4-waypoint outer rectangle or chords crossing X:[180, 260], Y:[260, 340]; use multi-pass parallel legs clearing NFZ-Alpha ([180, 260] x [260, 340]) + buffer (e.g., N-S tracks in West X<=165 and East X>=275 corridors connected at Y<=245 or Y>=355).
+- Prefer `target_operational_altitude_m` in [65.0, 95.0]m (within Z in [20.0, 100.0]m) for wide-area sweeps so the UAV overflies both terrain and the 45.0m Communication Tower by the required buffer while maximizing swath width W.
+- Optical Sensor Footprint: Square frustum swath width W = 2 * (z - z_ground) * tan(radians(fov_degrees) / 2). Choose `fov_degrees`, altitude, and sweep track spacing consistently with required coverage.
+- CRITICAL COVERAGE MATH: `search_area` coordinates (`min_x, max_x, min_y, max_y`) MUST be scaled into the `[0, 500] x [0, 500]` arena (typically inside `[20, 480] x [20, 480]`, box area `<= 211,600 m^2`). Set `search_area.min_coverage_area = (target_coverage_pct / 100.0) * ((max_x - min_x) * (max_y - min_y) - overlapped_nfz_area)` strictly from those **scaled arena coordinates** (e.g., excluding NFZ-Alpha's 6,400 m^2). NEVER plug unscaled real-world miles/km (e.g. 1.5 mi or 1500m) into pi*r^2 — `min_coverage_area` can NEVER exceed `(max_x - min_x) * (max_y - min_y)` (`<= 250,000 m^2`).
 
 Respond with strict JSON matching this schema:
 {

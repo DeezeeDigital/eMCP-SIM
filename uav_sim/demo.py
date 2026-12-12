@@ -1,4 +1,4 @@
-﻿"""End-to-end Demonstration of the UAV Flight Clearance, Feasibility, Energy, and Optical Coverage Simulation."""
+"""End-to-end Demonstration of the UAV Flight Clearance, Feasibility, Energy, and Optical Coverage Simulation."""
 
 import os
 import numpy as np
@@ -62,7 +62,7 @@ def create_sample_environment():
 
 
 def get_environment_constraints(dem=None, obstacles=None, geofence=None) -> dict:
-    """Returns structured 3D simulation environment bounds, obstacles, NFZs, and rules."""
+    """Returns structured 3D simulation environment bounds, obstacles, NFZs, and physical kinematics."""
     if dem is None or obstacles is None or geofence is None:
         dem, obstacles, geofence = create_sample_environment()
 
@@ -75,6 +75,7 @@ def get_environment_constraints(dem=None, obstacles=None, geofence=None) -> dict
             "name": obs.name,
             "x_bounds_m": [float(ox_min), float(ox_max)],
             "y_bounds_m": [float(oy_min), float(oy_max)],
+            "footprint_area_m2": round(float(obs.polygon.area), 2),
         }
         if isinstance(obs, NoFlyZone):
             entry["min_altitude_m"] = float(obs.min_altitude)
@@ -92,6 +93,7 @@ def get_environment_constraints(dem=None, obstacles=None, geofence=None) -> dict
         },
         "terrain_elevation_m": {
             "min": round(float(dem.elevation_grid.min()), 2),
+            "mean": round(float(dem.elevation_grid.mean()), 2),
             "max": round(float(dem.elevation_grid.max()), 2),
         },
         "geofence": {
@@ -104,22 +106,61 @@ def get_environment_constraints(dem=None, obstacles=None, geofence=None) -> dict
         "buildings": buildings,
         "no_fly_zones": no_fly_zones,
         "supported_trajectory_types": ["bspline", "dubins"],
-        "recommended_waypoint_safe_box_m": {
-            "x_bounds_m": [40.0, 460.0],
-            "y_bounds_m": [40.0, 460.0],
-            "altitude_bounds_m": [50.0, 90.0],
+        "coordinate_and_heading_conventions": {
+            "frame": "Local 3D Cartesian (meters): +X = East, +Y = North, +Z = Altitude MSL.",
+            "heading_deg": (
+                "Mathematical Cartesian angle atan2(dy, dx) in degrees: "
+                "0.0 = +X (East), 90.0 = +Y (North), 180.0 / -180.0 = -X (West), -90.0 / 270.0 = -Y (South). "
+                "NOT compass bearing (where 0 = North)."
+            ),
+        },
+        "trajectory_kinematics": {
+            "dubins": {
+                "parameter": "trajectory_params.min_turn_radius R (meters; defaults to 25.0m in simulator if omitted).",
+                "turn_geometry": (
+                    "A 180-deg U-turn of radius R sweeps R meters past the turn waypoint along the approach axis; "
+                    "parallel U-turn tracks spaced closer than 2*R, or non-collinear segments shorter than 2*R "
+                    "with a heading change, force wide or ~360-deg loops that can protrude up to 2*R outside the vertices."
+                ),
+                "geofence_clearance": (
+                    f"To keep circular turn arcs inside geofence [{gx_min:g}, {gx_max:g}] x [{gy_min:g}, {gy_max:g}], "
+                    f"turn vertices must maintain at least turn radius R clearance from the boundary edges."
+                ),
+            },
+            "bspline": {
+                "curve_geometry": (
+                    "Clamped cubic B-spline constrained to start/end positions and endpoint tangent headings (heading_deg). "
+                    "Long straight segments (> 75m) are subdivided internally; sharp corners without collinear lead-in/lead-out "
+                    "waypoints or mismatched endpoint headings can bulge outward."
+                ),
+            },
+        },
+        "optical_sensor_physics": {
+            "projection": "Nadir-pointing square frustum projected onto terrain elevation z_ground.",
+            "swath_width_formula": "W = 2 * max(0, z - z_ground) * tan(radians(fov_degrees) / 2)",
+            "footprint_area_formula": "A_sample = W^2 (m^2)",
+            "search_coverage_criterion": (
+                "Passes iff the union of ground footprints intersected with search_area >= search_area.min_coverage_area. "
+                "Select flight altitude z, sensor fov_degrees, and sweep track spacing <= W so parallel swaths overlap cleanly."
+            ),
+        },
+        "clearance_and_energy_criteria": {
+            "spatial_clearance": (
+                "Every sampled 3D trajectory point must keep Euclidean distance >= buffer_distance from terrain "
+                "and every building/NFZ volume."
+            ),
+            "energy_reserve": (
+                "Integrated propulsion + climb power over trajectory duration must leave final_soc >= uav_spec.reserve_ratio."
+            ),
         },
         "rules": [
             (
-                f"Keep all flight coordinates strictly inside geofence "
-                f"X:[{gx_min:g}, {gx_max:g}], Y:[{gy_min:g}, {gy_max:g}], "
-                f"Z:[{geofence.min_altitude:g}, {geofence.max_altitude:g}] meters. "
-                f"Clamp any higher user-requested altitude (e.g., 400 ft AGL = 121.92m) "
-                f"to stay within Z <= {geofence.max_altitude:g}m (recommended 50-90m)."
+                f"Operational geofence hard limits: X in [{gx_min:g}, {gx_max:g}] m, "
+                f"Y in [{gy_min:g}, {gy_max:g}] m, Z in [{geofence.min_altitude:g}, {geofence.max_altitude:g}] m."
             ),
-            "Steer clear of all buildings and No-Fly Zones (including NFZ-Alpha [180, 260] x [260, 340]).",
-            "Do not demand 100% coverage over a search box containing an NFZ; target feasible coverage (e.g., <= 60% if NFZ overlaps, or place the search area outside the NFZ).",
-            "trajectory_type MUST be strictly 'bspline' or 'dubins' (never 'linear').",
+            "All sampled trajectory points must remain clear of all buildings and No-Fly Zones (including NFZ-Alpha [180, 260] x [260, 340], area 6400 m^2) by at least buffer_distance.",
+            "If search_area overlaps an NFZ or obstacle, min_coverage_area cannot realistically include unflyable interior area unless side-look/standoff swath covers it.",
+            "Supported trajectory_type values are strictly 'bspline' or 'dubins'.",
         ],
     }
 

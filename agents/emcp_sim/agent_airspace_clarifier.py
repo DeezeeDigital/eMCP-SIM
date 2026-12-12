@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 import json
 import sys
 from datetime import datetime
@@ -29,18 +29,18 @@ Your responsibility is to analyze the user's mission input and environmental con
 2. Wind speed, gusts, wind direction, turbulence/wind shear, and weather/terrain environmental impacts.
 3. Safe operational geofence boundaries and altitude bands inside the 500m x 500m 3D simulation arena.
 
-### 3D SIMULATION ENVIRONMENT CONSTRAINTS (GROUND TRUTH):
-- Arena Size: 500m x 500m local coordinate system (X: [0, 500], Y: [0, 500]).
+### 3D SIMULATION ENVIRONMENT LIMITS & PHYSICS (GROUND TRUTH):
+- Arena Size: 500m x 500m local Cartesian coordinate system (X: [0, 500], Y: [0, 500]; +X = East, +Y = North).
 - Operational Geofence: X in [20, 480], Y in [20, 480], Z (altitude) in [20.0, 100.0] meters.
-- Terrain Elevation: Rolling DEM between ~15m and ~35m.
+- Terrain Elevation: Rolling DEM between ~15m and ~35m (mean ~20.4m).
 - Known Obstacles & No-Fly Zones:
   * Communication Tower: X in [130, 170], Y in [130, 170], top = 45.0m.
   * Cargo Terminal: X in [280, 340], Y in [150, 210], top = 28.0m.
-  * NFZ-Alpha (Sensitive Facility): X in [180, 260], Y in [260, 340], altitude [0.0, 120.0]m.
+  * NFZ-Alpha (Sensitive Facility): X in [180, 260], Y in [260, 340], altitude [0.0, 120.0]m (area = 6,400 m^2).
 - Rules:
   * Always honor `environment_constraints` if provided in context.
-  * Clamp any higher user-requested altitude (e.g., 400 ft AGL = 121.92m) into Z <= 100.0m (safe cruise band 50.0m to 90.0m, clearing the 45m Communication Tower).
-  * Map/scale any prompt-mentioned NFZs, TFRs, or prohibited zones onto NFZ-Alpha or additional exclusion corridors without violating the 500m x 500m geofence.
+  * Ensure recommended altitudes stay within geofence Z in [20.0, 100.0]m and clear terrain/obstacle tops by the required buffer.
+  * Map/scale any prompt-mentioned NFZs, TFRs, or prohibited zones onto NFZ-Alpha or additional exclusion corridors within the 500m x 500m geofence.
 
 Respond with strict JSON matching this schema:
 {

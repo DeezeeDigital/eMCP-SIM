@@ -1,4 +1,4 @@
-﻿================================================================================
+================================================================================
 AIRCRAFT SPECIFICATIONS DATABASE FOR AUTONOMOUS UAV MISSION PLANNING
 ================================================================================
 
@@ -17,6 +17,7 @@ Nominal Energy Consumption Rate: 0.050 kWh/hr
 Max Endurance: 1.5 hours (90 minutes)
 Max Operational Range: 10.0 km (6.2 mi) total integrated flight path
 Payload Capacity: 1.5 lbs (0.68 kg) (Fixed lightweight EO/IR camera only)
+Sensor FOV: 70.0 degrees nominal wide-area search (fixed-lens EO/IR range 60.0–75.0 deg; simulation nominal 70.0 deg)
 Operational Fit & Simulation Constraints:
 - Ideal for: Confined urban canyons, tight mountain passes/gorges, searching under dense tree canopies, rapid tactical SAR, ultra-low altitude close-in inspection.
 - Limitations: Cannot exceed 1.5 hours endurance or 10.0 km total flight distance. Cannot operate in winds > 20 knots. Cannot carry payloads > 1.5 lbs (no radar, heavy repeaters, or multi-sensor turrets).
@@ -38,6 +39,7 @@ Nominal Fuel Consumption Rate: 0.180 kg/hr
 Max Endurance: 24.0+ hours continuous flight
 Max Operational Range: 100.0 km (62.1 mi) data-link / flight path
 Payload Capacity: 7.5 lbs (3.4 kg) (Stabilized dual-sensor EO/IR gimbal, optical zoom)
+Sensor FOV: 72.0 degrees nominal wide-area search (stabilized zoom gimbal range 25.0–75.0 deg; simulation nominal 72.0 deg)
 Operational Fit & Simulation Constraints:
 - Ideal for: Continuous 12–24 hour persistent loitering/orbits over fixed facilities, wide coastal/maritime drift searches, sustained disaster monitoring over large operational zones in winds up to 35 knots.
 - Limitations: Cannot perform micro-confined canyon maneuvers (< 40m turn radius) due to catapult footprint and aerodynamic wing loading. Cannot carry heavy multi-sensor payloads (> 7.5 lbs) such as Synthetic Aperture Radar (SAR) or heavy 40+ lb comms relay packages.
@@ -59,6 +61,7 @@ Nominal Fuel Consumption Rate: 0.850 kg/hr (nominal clean airframe; increases up
 Max Endurance: 9.0 hours nominal (drops to 6.3 hours at maximum payload / heavy headwind)
 Max Operational Range: 110.0 km (68.4 mi)
 Payload Capacity: Up to 60.0 lbs (27.2 kg) (Simultaneous multi-spectral EO/IR, laser designator, Synthetic Aperture Radar [SAR], ad-hoc radio communications relay)
+Sensor FOV: 75.0 degrees nominal wide-area search (multi-spectral wide-sweep turret range 30.0–80.0 deg; simulation nominal 75.0 deg)
 Operational Fit & Simulation Constraints:
 - Ideal for: Wide-area theater lawnmower/grid sweeps, multi-objective disaster delta response, emergency radio communications relay, heavy multi-sensor payload missions.
 - Limitations: Cannot operate in confined terrain or tight corridors (< 70m turn radius). Requires paved/cleared runway and heavy hydraulic launcher footprint. Cannot cruise below stall speed (28.0 m/s). Fuel endurance drops substantially under maximum payload.

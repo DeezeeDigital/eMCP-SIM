@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 import json
 import math
 import sys
@@ -27,41 +27,58 @@ except ImportError:
         except ImportError:
             from agents.common.base_agent import BaseAgent, clean_json_string
 
+try:
+    from uav_sim.demo import get_environment_constraints
+except ImportError:
+    get_environment_constraints = None
+
+from agents.common.stage2_validator import (
+    preflight_diagnose_config,
+    sanitize_domain_fields,
+)
+
 DEFAULT_LOG_PATH = _PROJECT_ROOT / "simulation_parameters_output.txt"
 
 PARAMETER_AGENT_SYSTEM_PROMPT = """You are the UAV Simulation Parameter Generator Agent for ExtendedMCPSIM.
 Your role is to bridge the high-level mission definition produced by the Input Clarifier Agent and translate it into concrete, quantified simulation parameters ready for immediate execution by the UAV Simulation Agent.
 
-### 3D SIMULATION ENVIRONMENT SPECIFICATIONS:
-- Environment Size: 500m x 500m local tactical coordinate system (X: 0 to 500m, Y: 0 to 500m).
-- Operational Geofence: Bounded by X in [20, 480], Y in [20, 480], and Z (altitude) in [20.0, 100.0] meters.
-- Terrain: Rolling DEM elevation between 15m and 35m.
-- Obstacles to Avoid:
-  * Communication Tower: Footprint X in [130, 170], Y in [130, 170], top altitude = 45m.
-  * Cargo Terminal: Footprint X in [280, 340], Y in [150, 210], top altitude = 28m.
-  * NFZ-Alpha (No-Fly Zone): Footprint X in [180, 260], Y in [260, 340], ceiling = 120m.
-- Trajectory: MUST be strictly 'bspline' or 'dubins' (never use 'linear' or any other type). Buffer distance is typically 8.0 to 12.0 meters.
+### 3D SIMULATION ENVIRONMENT LIMITS & PHYSICS:
+- Environment Size: 500m x 500m local Cartesian coordinate system (X: 0 to 500m, Y: 0 to 500m; +X = East, +Y = North).
+- Operational Geofence: X in [20, 480], Y in [20, 480], and Z (altitude) in [20.0, 100.0] meters.
+- Terrain: Rolling DEM elevation between ~15m and ~35m (mean ~20.4m).
+- Obstacles & No-Fly Zones:
+  * Communication Tower: Footprint X in [130, 170], Y in [130, 170], top altitude = 45.0m.
+  * Cargo Terminal: Footprint X in [280, 340], Y in [150, 210], top altitude = 28.0m.
+  * NFZ-Alpha (No-Fly Zone): Footprint X in [180, 260], Y in [260, 340], ceiling = 120.0m (area = 6,400 m^2).
+- Trajectory Types: Strictly 'bspline' or 'dubins' ONLY. Buffer distance must be satisfied around terrain and every obstacle/NFZ.
 
 ### TRANSLATION RESPONSIBILITIES:
-1. WAYPOINT GENERATION: Generate sequential 3D waypoints (typically 8 to 24+ for grid/sweep patterns) matching the requested pattern (e.g. Sector Search, Lawnmower Grid, Expanding Square, Orbit/Loiter):
-   - Keep all (X, Y) positions well inside the geofence ([40, 460], or tighter like [60, 440] around corners).
-   - Subdivide long straight legs (> 75m) with intermediate collinear waypoints so B-spline interpolation stays tight and does not bulge outside the geofence or into NFZs.
-   - Steer completely clear of NFZ-Alpha ([180, 260] x [260, 340]).
-   - Fly safely above or around buildings (Z between 45m and 80m).
-   - Assign heading_deg matching the actual segment travel vector (0 deg = +X East, 90 deg = +Y North, 180/-180 deg = -X West, -90/270 deg = -Y South) — especially at the first and last waypoints, because B-spline endpoint derivatives follow heading_deg.
-   - Assign velocity (m/s) matching the chosen UAV's nominal cruise speed.
-2. UAV PROPULSION / BATTERY MODEL: Map the selected platform into simulation parameters:
+1. HEADING CONVENTION (CRITICAL — DO NOT USE COMPASS BEARINGS):
+   - `heading_deg` uses mathematical/Cartesian angles `atan2(dy, dx)`: **0.0 deg = +X (East)**, **90.0 deg = +Y (North)**, **180.0 / -180.0 deg = -X (West)**, **-90.0 / 270.0 deg = -Y (South)**.
+   - On a Northbound (+Y) leg, `heading_deg` MUST be `90.0`; on a Southbound (-Y) leg, `heading_deg` MUST be `-90.0`.
+2. WAYPOINT & TRAJECTORY KINEMATICS:
+   - Honor `operational_constraints.min_turning_radius_m` R and geofence `[20, 480] x [20, 480] x [20, 100]` limits.
+   - If using `'dubins'` with `trajectory_params.min_turn_radius = R`:
+     * Align `heading_deg` along each leg's travel vector `atan2(dy, dx)`.
+     * U-turns of radius R sweep R meters past turn vertices, so keep turn vertices at least R + clearance inside `[20, 480]` and space parallel U-turn tracks by `>= 2 * R` so turns remain inside the geofence.
+     * Avoid placing non-collinear transition/launch/egress segments shorter than `2 * R` with heading changes, as Dubins curves insert ~360-deg loops that can swing outside bounds or into NFZs.
+   - If using `'bspline'`:
+     * Subdivide long straight legs (> 75m) with intermediate collinear waypoints and match endpoint `heading_deg` to first/last leg directions (`atan2(dy, dx)`), because B-spline endpoint derivatives follow `heading_deg`.
+   - Keep all sampled trajectory arcs clear of NFZ-Alpha (`[180, 260] x [260, 340]`), Communication Tower (`[130, 170] x [130, 170]`, top 45m), Cargo Terminal (`[280, 340] x [150, 210]`, top 28m), and rolling terrain by at least `buffer_distance`.
+   - Assign `velocity` (m/s) within the chosen UAV's flight envelope (stall speed to cruise/dash speed).
+3. UAV PROPULSION / BATTERY MODEL: Map the selected platform into simulation parameters:
    - Group 1 (RQ-11B Raven): capacity_wh ~ 60.0 to 75.0 Wh, power ~ 140.0 to 160.0 Watts, reserve_ratio ~ 0.20.
    - Group 2 (ScanEagle): capacity_wh ~ 120.0 to 200.0 Wh, power ~ 160.0 to 180.0 Watts, reserve_ratio ~ 0.20.
    - Group 3 (RQ-7B Shadow): capacity_wh ~ 300.0 to 500.0 Wh, power ~ 250.0 to 350.0 Watts, reserve_ratio ~ 0.20.
-3. SENSOR & SEARCH AREA:
-   - Set sensor FOV degrees (e.g. 70.0 to 75.0 degrees).
-   - Formulate search area bounding box [min_x, min_y, max_x, max_y] corresponding to the active search pattern, and specify achievable min_coverage_area (m^2).
+4. SENSOR & SEARCH AREA PHYSICS:
+   - OpticalSensor projects a nadir square frustum of swath width `W = 2 * (z - z_ground) * tan(radians(fov_degrees) / 2)`.
+   - Choose `sensor.fov_degrees`, flight altitude `z`, sweep track spacing (`<= W`), and `search_area` (`min_x`, `min_y`, `max_x`, `max_y`, `min_coverage_area`, `name`) so the covered swath meets `min_coverage_area`, accounting for any unflyable NFZ-Alpha area inside `search_area`.
 
 STRICT OUTPUT SCHEMA (JSON ONLY):
 {
   "mission_name": "string",
-  "trajectory_type": "bspline",
+  "trajectory_type": "bspline" | "dubins",
+  "trajectory_params": {"min_turn_radius": float},
   "buffer_distance": 10.0,
   "waypoints": [
     {"x": 50.0, "y": 50.0, "z": 55.0, "heading_deg": 45.0, "velocity": 16.0},
@@ -161,32 +178,83 @@ class SimulationParameterAgent(BaseAgent):
         clarified_mission: Dict[str, Any],
         error_feedback: Optional[Dict[str, Any]] = None,
         previous_config: Optional[Dict[str, Any]] = None,
+        environment_constraints: Optional[Dict[str, Any]] = None,
+        previous_attempts: Optional[List[Dict[str, Any]]] = None,
+        preflight_retries: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
         Translates clarified mission data into concrete simulation parameters.
         Optionally incorporates diagnostic feedback from ErrorDiagnosisAgent on retries.
         """
-        prompt = (
-            "Given the following clarified UAV mission specification and selected aircraft,\n"
-            "generate concrete, quantified simulation parameters matching the 500m x 500m simulation environment.\n"
-            "Ensure waypoints avoid NFZ-Alpha ([180, 260] x [260, 340]) and buildings, stay inside geofence ([20, 480]),\n"
-            "match the selected UAV flight envelope, and set trajectory_type strictly to 'bspline' or 'dubins' "
-            "(never 'linear').\n\n"
-            f"CLARIFIED MISSION INPUT:\n{json.dumps(clarified_mission, indent=2)}"
-        )
+        env_data = environment_constraints
+        if env_data is None and get_environment_constraints is not None:
+            try:
+                env_data = get_environment_constraints()
+            except Exception:
+                env_data = None
 
-        if error_feedback:
-            prompt += (
-                "\n\nPREVIOUS CONFIGURATION FAILED VALIDATION/EXECUTION — FIX ALL REPORTED ISSUES:\n"
-                f"ERROR DIAGNOSIS:\n{json.dumps(error_feedback, indent=2)}"
+        def _build_prompt(fb: Optional[Dict[str, Any]], prev_cfg: Optional[Dict[str, Any]]) -> str:
+            p = (
+                "Given the clarified UAV mission specification and selected aircraft below,\n"
+                "generate concrete, quantified simulation parameters matching the 500m x 500m simulation environment.\n"
+                "GEOMETRY & SENSOR PHYSICS RULES:\n"
+                "- Heading convention is mathematical Cartesian atan2(dy, dx): 0 deg = +X (East), 90 deg = +Y (North), "
+                "±180 deg = -X (West), -90/270 deg = -Y (South) — NOT compass bearings.\n"
+                "- Verify EVERY straight segment WP[i]->WP[i+1] AND curved turn arc stays clear of NFZ-Alpha "
+                "([180, 260] x [260, 340]) and buildings by at least buffer_distance; if any preliminary waypoint chord crosses "
+                "NFZ-Alpha, relocate/detour waypoints around it.\n"
+                "- For 'dubins' with turn radius R: U-turns swing R meters past turn vertices; keep vertices >= R clear of "
+                "[20, 480] geofence edges, keep parallel sweep track spacing >= 2*R, and avoid short (< 2*R) non-collinear stubs.\n"
+                "- For 'bspline': subdivide long straight legs (> 75m) and align endpoint heading_deg with leg direction.\n"
+                "- Sensor swath width is W = 2 * (z - z_ground) * tan(radians(fov_degrees) / 2), which INCREASES with altitude Z. "
+                "For >= 60% wide-area surveys, do NOT emit a sparse 4-waypoint outer perimeter loop or low Z<=55m passes across the 45m tower: "
+                "fly at Z in [65, 95]m (overflying the 45m Communication Tower cleanly while widening W) with sufficient multi-pass parallel legs "
+                "(e.g., N-S corridors on West X<=165 and East X>=275 connected at Y<=245 or Y>=355, or split E-W passes avoiding NFZ-Alpha) "
+                "spaced <= 0.85 * W apart, and set search_area.min_coverage_area = (target_coverage_pct / 100.0) * "
+                "((max_x - min_x) * (max_y - min_y) - overlapped_nfz_area) strictly using scaled [0, 500] arena coordinates "
+                "(NEVER copy unscaled real-world pi*r^2 areas in millions of m^2; 0 < min_coverage_area <= (max_x - min_x)*(max_y - min_y) <= 250,000 m^2).\n"
+                "- Keep all coordinates inside geofence X:[20, 480], Y:[20, 480], Z:[20, 100] and set trajectory_type strictly "
+                "to 'bspline' or 'dubins'.\n\n"
+                f"CLARIFIED MISSION INPUT:\n{json.dumps(clarified_mission, indent=2)}"
             )
-            if previous_config:
-                prompt += f"\n\nPREVIOUS CONFIGURATION:\n{json.dumps(previous_config, indent=2)}"
+            if env_data is not None:
+                p += f"\n\nENVIRONMENT CONSTRAINTS & PHYSICS:\n{json.dumps(env_data, indent=2)}"
 
+            if fb:
+                p += (
+                    "\n\nPREVIOUS CONFIGURATION FAILED VALIDATION/EXECUTION — FIX ALL REPORTED ISSUES:\n"
+                    f"ERROR DIAGNOSIS:\n{json.dumps(fb, indent=2)}"
+                )
+                if prev_cfg:
+                    p += f"\n\nPREVIOUS CONFIGURATION:\n{json.dumps(prev_cfg, indent=2)}"
+
+            if previous_attempts:
+                p += (
+                    "\n\nPRIOR FAILED ATTEMPTS FOR THIS MISSION (DO NOT REPEAT THESE WAYPOINTS OR VIOLATIONS — "
+                    "CHOOSE A GENUINELY DIFFERENT GEOMETRY):\n"
+                    f"{json.dumps(previous_attempts, indent=2)}"
+                )
+            return p
+
+        prompt = _build_prompt(error_feedback, previous_config)
         config = await self.generate_response(prompt=prompt, enforce_json=True)
+        best_cfg = self._sanitize_config(config, clarified_mission)
 
-        # Apply sanity defaults if keys are missing
-        return self._sanitize_config(config, clarified_mission)
+        retries = (0 if self.is_mocked_transport() else 1) if preflight_retries is None else max(0, int(preflight_retries))
+        if retries > 0:
+            best_pre = preflight_diagnose_config(best_cfg, env_constraints=env_data)
+            for _ in range(retries):
+                if best_pre["passed"]:
+                    break
+                retry_prompt = _build_prompt(best_pre["feedback"], best_cfg)
+                retry_raw = await self.generate_response(prompt=retry_prompt, enforce_json=True)
+                retry_cfg = self._sanitize_config(retry_raw, clarified_mission)
+                retry_pre = preflight_diagnose_config(retry_cfg, env_constraints=env_data)
+                if retry_pre["passed"] or retry_pre["violation_score"] < best_pre["violation_score"]:
+                    best_cfg = retry_cfg
+                    best_pre = retry_pre
+
+        return best_cfg
 
     @staticmethod
     def _angle_diff_deg(a: float, b: float) -> float:
@@ -278,7 +346,7 @@ class SimulationParameterAgent(BaseAgent):
                 "name": "Target Area",
             }
 
-        return config
+        return sanitize_domain_fields(config, mission_source=source)
 
 
 async def _main():

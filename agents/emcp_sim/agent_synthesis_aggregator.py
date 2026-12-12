@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 import json
 import sys
 from datetime import datetime
@@ -39,9 +39,10 @@ physically feasible technical mission specification for the Path Generation Agen
 ### CONFLICT RESOLUTION RULES:
 - WIND VS VEHICLE: If Airspace wind_conditions exceed the selected UAV's max_operating_wind_knots, resolve by selecting a higher-wind-rated UAV from the Aircraft Specifications Document (or adjusting deployment/operational envelope if explicitly constrained) and document the resolution.
 - PAYLOAD / ENDURANCE VS VEHICLE: If Mission payload weight or endurance exceeds the selected UAV's capacity, upgrade to a compatible platform from aircraft_specifications.txt or adjust sortie profile/reserves.
-- ALTITUDE VS GEOFENCE / OBSTACLES: Clamp target_operational_altitude_m strictly inside geofence Z in [20.0, 100.0]m (ideally 50.0m - 90.0m to clear the 45.0m Communication Tower and rolling 15-35m terrain).
-- WAYPOINTS / SEARCH AREA VS NFZ-ALPHA: Ensure preliminary waypoints and routing avoid NFZ-Alpha ([180, 260] x [260, 340]), Communication Tower ([130, 170] x [130, 170]), and Cargo Terminal ([280, 340] x [150, 210]). Never require 100% coverage over an area overlapping NFZ-Alpha.
-- TURNING RADIUS VS WAYPOINT GEOMETRY: Align recommended_flight_pattern and preliminary waypoints with the resolved UAV's min_turning_radius_m.
+- ALTITUDE VS GEOFENCE / OBSTACLES: Ensure target_operational_altitude_m lies within geofence Z in [20.0, 100.0]m while clearing rolling ~15-35m terrain (mean ~20.4m) and the 45.0m Communication Tower by the required buffer; for wide-area sweeps prefer Z in [65.0, 95.0]m to overfly buildings cleanly and widen optical swath W.
+- WAYPOINTS / SEARCH AREA VS NFZ-ALPHA: Inspect every consecutive segment of `preliminary_waypoints` (`WP[i] -> WP[i+1]`) and relocate any point whose straight chord crosses or grazes NFZ-Alpha ([180, 260] x [260, 340]) + buffer, Communication Tower ([130, 170] x [130, 170]), or Cargo Terminal ([280, 340] x [150, 210]) — for >= 60% sweeps avoid 4-point perimeter boxes or horizontal chords across Y in [245, 355] (prefer multi-pass N-S corridors X<=165 and X>=275 connected at Y<=245 or Y>=355, or split passes). Compute `search_area.min_coverage_area = (target_coverage_pct / 100.0) * ((max_x - min_x) * (max_y - min_y) - overlapped_nfz_area)` strictly from the **scaled [0, 500] arena box** (total arena <= 250,000 m^2; `<= 211,600 m^2` inside `[20, 480]`, excluding unflyable NFZ overlap, e.g. 6,400 m^2 for NFZ-Alpha) — NEVER compute `min_coverage_area` from unscaled mile/km radii (`pi * r^2`).
+- TURNING RADIUS VS WAYPOINT GEOMETRY: Align recommended_flight_pattern and preliminary waypoints with the resolved UAV's min_turning_radius_m R (Dubins U-turns sweep R meters past vertices and require >= 2*R track/segment spacing to avoid ~360-deg loops and geofence exits).
+- SENSOR FOV VS COVERAGE: Using square frustum width W = 2 * (z - z_ground) * tan(radians(fov_degrees) / 2), select recommended_sensor.fov_degrees from aircraft_specifications.txt and track spacing so sensor footprints achieve min_coverage_area.
 
 Respond with strict JSON matching this schema:
 {

@@ -1,4 +1,4 @@
-﻿import json
+import json
 import httpx
 import pytest
 
@@ -660,3 +660,428 @@ async def test_run_all_scenarios_runs_consecutively_and_writes_batch_summary(tmp
     batch_data = json.loads((tmp_path / "emcp_batch.json").read_text(encoding="utf-8"))
     assert batch_data["total_scenarios"] == 3
     assert batch_data["passed_count"] == 3
+
+
+@pytest.mark.asyncio
+async def test_path_generation_repairs_compass_headings_for_dubins():
+    compass_cfg = {
+        "mission_name": "ScanEagle Persistent ISR",
+        "trajectory_type": "dubins",
+        "enforced_min_turn_radius_m": 45.0,
+        "buffer_distance": 10.0,
+        "waypoints": [
+            {"x": 65.0, "y": 70.0, "z": 70.0, "heading_deg": 0.0, "velocity": 28.0},
+            {"x": 65.0, "y": 430.0, "z": 70.0, "heading_deg": 0.0, "velocity": 28.0},
+            {"x": 155.0, "y": 430.0, "z": 70.0, "heading_deg": 180.0, "velocity": 28.0},
+            {"x": 155.0, "y": 70.0, "z": 70.0, "heading_deg": 180.0, "velocity": 28.0},
+            {"x": 275.0, "y": 70.0, "z": 70.0, "heading_deg": 0.0, "velocity": 28.0},
+            {"x": 275.0, "y": 430.0, "z": 70.0, "heading_deg": 0.0, "velocity": 28.0},
+            {"x": 365.0, "y": 430.0, "z": 70.0, "heading_deg": 180.0, "velocity": 28.0},
+            {"x": 365.0, "y": 70.0, "z": 70.0, "heading_deg": 180.0, "velocity": 28.0},
+            {"x": 455.0, "y": 70.0, "z": 70.0, "heading_deg": 0.0, "velocity": 28.0},
+            {"x": 455.0, "y": 430.0, "z": 70.0, "heading_deg": 0.0, "velocity": 28.0},
+        ],
+        "uav_spec": {
+            "name": "Boeing Insitu ScanEagle",
+            "capacity_wh": 160.0,
+            "power_consumption_watts": 170.0,
+            "reserve_ratio": 0.20,
+        },
+        "sensor": {"name": "High-Res EO/IR Gimbal", "fov_degrees": 72.0},
+        "search_area": {
+            "min_x": 40.0,
+            "min_y": 40.0,
+            "max_x": 460.0,
+            "max_y": 460.0,
+            "min_coverage_area": 114660.0,
+            "name": "Desert Canyon Border Sector",
+        },
+    }
+
+    async def mock_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"message": {"role": "assistant", "content": json.dumps(compass_cfg)}})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(mock_handler)) as client:
+        path_agent = PathGenerationAgent(client=client, log_file=None)
+        cfg = await path_agent.generate_path(_synthesis_reply())
+
+    # Compass 0 deg (North) -> Cartesian 90 deg; Compass 180 deg (South) -> Cartesian -90 deg
+    assert cfg["waypoints"][0]["heading_deg"] == 90.0
+    assert cfg["waypoints"][2]["heading_deg"] == -90.0
+    sim_agent = EmcpUAVSimulationAgent(log_file=None)
+    report = sim_agent.build_simulation_from_config(cfg).run()
+    assert report.passed is True
+
+
+def test_error_diagnosis_detects_dubins_geometry_and_narrow_fov():
+    bad_cfg = {
+        "trajectory_type": "dubins",
+        "enforced_min_turn_radius_m": 45.0,
+        "waypoints": [
+            {"x": 30.0, "y": 30.0, "z": 50.0, "heading_deg": 45.0, "velocity": 28.0},
+            {"x": 60.0, "y": 60.0, "z": 70.0, "heading_deg": 0.0, "velocity": 28.0},
+            {"x": 60.0, "y": 440.0, "z": 70.0, "heading_deg": 0.0, "velocity": 28.0},
+        ],
+        "sensor": {"name": "EO/IR", "fov_degrees": 45.0},
+    }
+    notes = EmcpErrorDiagnosisAgent._inspect_geometry_diagnostics(bad_cfg)
+    joined = "\n".join(notes)
+    assert "Cartesian" in joined
+    assert "< 2*R" in joined
+    assert "within turn radius" in joined
+    assert "Sensor FOV is narrow" in joined
+
+
+@pytest.mark.asyncio
+async def test_single_runs_create_separate_run_folders_inside_output_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline_main, "DEFAULT_EMCP_PIPELINE_LOG", tmp_path / "emcp_root.json")
+
+    pdf_base = tmp_path / "eMCP-SIM-Output"
+    sim_out = tmp_path / "sim_out"
+
+    async def mock_handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        sys_msg = body["messages"][0]["content"]
+        if sys_msg.startswith("You are the Airspace Clarifier Agent"):
+            reply = _airspace_reply()
+        elif sys_msg.startswith("You are the Vehicle Clarifier Agent"):
+            reply = _vehicle_reply()
+        elif sys_msg.startswith("You are the Mission Clarifier Agent"):
+            reply = _mission_reply()
+        elif sys_msg.startswith("You are the Synthesis & Aggregator Clarifier Agent"):
+            reply = _synthesis_reply()
+        elif sys_msg.startswith("You are the Path Generation Agent"):
+            reply = _passing_path_config()
+        elif sys_msg.startswith("You are the Mechanical Insight Agent"):
+            reply = {"overall_assessment": "PASS", "executive_summary": "Passed."}
+        else:
+            raise AssertionError(f"Unexpected agent call: {sys_msg[:80]}")
+        return httpx.Response(200, json={"message": {"role": "assistant", "content": json.dumps(reply)}})
+
+    scenario = {"id": 4, "title": "Separate Run Folder", "prompt": "Perform SAR."}
+    async with httpx.AsyncClient(transport=httpx.MockTransport(mock_handler)) as client:
+        res1 = await pipeline_main.run_emcp_pipeline(
+            scenario=scenario,
+            output_dir=sim_out,
+            pdf_output_dir=pdf_base,
+            save_visualization=False,
+            client=client,
+        )
+        res2 = await pipeline_main.run_emcp_pipeline(
+            scenario=scenario,
+            output_dir=sim_out,
+            pdf_output_dir=pdf_base,
+            save_visualization=False,
+            client=client,
+        )
+
+    run_dir_1 = pipeline_main.Path(res1["run_output_dir"])
+    run_dir_2 = pipeline_main.Path(res2["run_output_dir"])
+    assert run_dir_1 != run_dir_2
+    assert run_dir_1.parent == pdf_base.resolve()
+    assert run_dir_2.parent == pdf_base.resolve()
+    assert pipeline_main.Path(res1["pdf_report_path"]).parent == run_dir_1
+    assert pipeline_main.Path(res2["pdf_report_path"]).parent == run_dir_2
+    assert (run_dir_1 / "emcp_root.json").exists()
+    assert (run_dir_2 / "emcp_root.json").exists()
+
+
+@pytest.mark.asyncio
+async def test_batch_runs_create_separate_run_folders_inside_output_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline_main, "DEFAULT_EMCP_PIPELINE_LOG", tmp_path / "emcp_run.json")
+    monkeypatch.setattr(pipeline_main, "DEFAULT_EMCP_BATCH_LOG", tmp_path / "emcp_batch.json")
+
+    pdf_base = tmp_path / "eMCP-SIM-Output"
+    sim_out = tmp_path / "sim_out"
+
+    async def mock_handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        sys_msg = body["messages"][0]["content"]
+        if sys_msg.startswith("You are the Airspace Clarifier Agent"):
+            reply = _airspace_reply()
+        elif sys_msg.startswith("You are the Vehicle Clarifier Agent"):
+            reply = _vehicle_reply()
+        elif sys_msg.startswith("You are the Mission Clarifier Agent"):
+            reply = _mission_reply()
+        elif sys_msg.startswith("You are the Synthesis & Aggregator Clarifier Agent"):
+            reply = _synthesis_reply()
+        elif sys_msg.startswith("You are the Path Generation Agent"):
+            reply = _passing_path_config()
+        elif sys_msg.startswith("You are the Mechanical Insight Agent"):
+            reply = {"overall_assessment": "PASS", "executive_summary": "Passed."}
+        else:
+            raise AssertionError(f"Unexpected agent call: {sys_msg[:80]}")
+        return httpx.Response(200, json={"message": {"role": "assistant", "content": json.dumps(reply)}})
+
+    scenarios = [
+        {"id": 1, "title": "Scenario One", "prompt": "First SAR mission."},
+        {"id": 2, "title": "Scenario Two", "prompt": "Second SAR mission."},
+    ]
+    async with httpx.AsyncClient(transport=httpx.MockTransport(mock_handler)) as client:
+        batch1 = await pipeline_main.run_all_scenarios(
+            scenarios=scenarios,
+            output_dir=sim_out,
+            pdf_output_dir=pdf_base,
+            save_visualization=False,
+            save_pdf=True,
+            client=client,
+            pipeline="emcp_sim",
+        )
+        batch2 = await pipeline_main.run_all_scenarios(
+            scenarios=scenarios,
+            output_dir=sim_out,
+            pdf_output_dir=pdf_base,
+            save_visualization=False,
+            save_pdf=True,
+            client=client,
+            pipeline="emcp_sim",
+        )
+
+    batch1_dirs = {pipeline_main.Path(r["run_output_dir"]) for r in batch1}
+    batch2_dirs = {pipeline_main.Path(r["run_output_dir"]) for r in batch2}
+    assert len(batch1_dirs) == 1
+    assert len(batch2_dirs) == 1
+    dir1 = next(iter(batch1_dirs))
+    dir2 = next(iter(batch2_dirs))
+    assert dir1 != dir2
+    assert dir1.parent == pdf_base.resolve()
+    assert dir2.parent == pdf_base.resolve()
+    assert len(list(dir1.glob("*.pdf"))) == 2
+    assert len(list(dir2.glob("*.pdf"))) == 2
+    assert (dir1 / "emcp_batch.json").exists()
+    assert (dir2 / "emcp_batch.json").exists()
+
+
+@pytest.mark.asyncio
+async def test_both_pipelines_provide_symmetric_physics_and_telemetry(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline_main, "DEFAULT_PIPELINE_LOG", tmp_path / "mcp_sym.json")
+    monkeypatch.setattr(pipeline_main, "DEFAULT_EMCP_PIPELINE_LOG", tmp_path / "emcp_sym.json")
+
+    def _run_mock_factory(arch: str):
+        captured = {"stage2": [], "diagnosis": [], "rewrite": []}
+        stage2_calls = 0
+
+        async def mock_handler(request: httpx.Request) -> httpx.Response:
+            nonlocal stage2_calls
+            body = json.loads(request.content)
+            sys_msg = body["messages"][0]["content"]
+            user_msg = body["messages"][-1]["content"]
+
+            if sys_msg.startswith("You are the UAV Mission Manager"):
+                reply = {
+                    "selected_uav": {"group": "Group 1", "platform_name": "AeroVironment RQ-11B Raven"},
+                    "operational_constraints": {"min_turning_radius_m": 20.0, "nominal_cruising_speed_mps": 18.0},
+                    "technical_mission_specification": {
+                        "mission_type": "Tactical SAR",
+                        "recommended_flight_pattern": "Sector Search",
+                        "target_operational_altitude_m": 60.0,
+                    },
+                    "clarified_technical_prompt": "Fly SAR avoiding NFZ-Alpha.",
+                }
+            elif sys_msg.startswith("You are the Airspace Clarifier Agent"):
+                reply = _airspace_reply()
+            elif sys_msg.startswith("You are the Vehicle Clarifier Agent"):
+                reply = _vehicle_reply()
+            elif sys_msg.startswith("You are the Mission Clarifier Agent"):
+                reply = _mission_reply()
+            elif sys_msg.startswith("You are the Synthesis & Aggregator Clarifier Agent"):
+                reply = _synthesis_reply()
+            elif sys_msg.startswith("You are the UAV Simulation Parameter Generator Agent") or sys_msg.startswith(
+                "You are the Path Generation Agent"
+            ):
+                captured["stage2"].append(user_msg)
+                stage2_calls += 1
+                reply = _nfz_failing_path_config() if stage2_calls == 1 else _passing_path_config()
+            elif sys_msg.startswith("You are the Error Diagnosis Agent"):
+                captured["diagnosis"].append(user_msg)
+                reply = {
+                    "error_category": "parameter_error",
+                    "route_to": "input_rewrite",
+                    "diagnosis_summary": "Path entered NFZ-Alpha.",
+                    "root_causes": ["NFZ_BREACH"],
+                    "corrective_guidance": "Route clear of NFZ-Alpha.",
+                }
+            elif sys_msg.startswith("You are the Input Rewrite Agent"):
+                captured["rewrite"].append(user_msg)
+                reply = {
+                    "revised_prompt": "Perform SAR clearing NFZ-Alpha.",
+                    "revision_summary": "Detoured around NFZ-Alpha.",
+                }
+            elif sys_msg.startswith("You are the Mechanical Insight Agent"):
+                reply = {"overall_assessment": "PASS", "executive_summary": "Passed."}
+            else:
+                raise AssertionError(f"Unexpected agent call ({arch}): {sys_msg[:80]}")
+
+            return httpx.Response(200, json={"message": {"role": "assistant", "content": json.dumps(reply)}})
+
+        return mock_handler, captured
+
+    scenario = {"id": 7, "title": "Symmetry Check", "prompt": "Fly across the center."}
+    mcp_handler, mcp_cap = _run_mock_factory("mcp_sim")
+    emcp_handler, emcp_cap = _run_mock_factory("emcp_sim")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(mcp_handler)) as client:
+        mcp_res = await pipeline_main.run_pipeline(
+            scenario=scenario,
+            output_dir=tmp_path / "mcp_out",
+            save_visualization=False,
+            save_pdf=False,
+            max_iterations=3,
+            client=client,
+            pipeline="mcp_sim",
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(emcp_handler)) as client:
+        emcp_res = await pipeline_main.run_pipeline(
+            scenario=scenario,
+            output_dir=tmp_path / "emcp_out",
+            save_visualization=False,
+            save_pdf=False,
+            max_iterations=3,
+            client=client,
+            pipeline="emcp_sim",
+        )
+
+    assert mcp_res["stage_3_simulation_result"]["passed"] is True
+    assert emcp_res["stage_3_simulation_result"]["passed"] is True
+
+    for cap in (mcp_cap, emcp_cap):
+        assert "ENVIRONMENT CONSTRAINTS & PHYSICS:" in cap["stage2"][0]
+        assert "swath_width_formula" in cap["stage2"][0]
+        assert "simulation_telemetry" in cap["diagnosis"][0]
+        assert "geometric_diagnostics" in cap["diagnosis"][0]
+        assert "simulation_telemetry" in cap["rewrite"][0]
+        assert "environment_constraints" in cap["rewrite"][0]
+
+
+@pytest.mark.asyncio
+async def test_both_pipelines_pass_prior_failed_attempts_and_coverage_math_symmetrically(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline_main, "DEFAULT_PIPELINE_LOG", tmp_path / "mcp_hist.json")
+    monkeypatch.setattr(pipeline_main, "DEFAULT_EMCP_PIPELINE_LOG", tmp_path / "emcp_hist.json")
+
+    def _run_mock_factory(arch: str):
+        captured = {"stage1_sys": [], "stage2_sys": [], "stage2_user": []}
+        stage2_calls = 0
+
+        async def mock_handler(request: httpx.Request) -> httpx.Response:
+            nonlocal stage2_calls
+            body = json.loads(request.content)
+            sys_msg = body["messages"][0]["content"]
+            user_msg = body["messages"][-1]["content"]
+
+            if sys_msg.startswith("You are the UAV Mission Manager"):
+                captured["stage1_sys"].append(sys_msg)
+                reply = {
+                    "selected_uav": {"group": "Group 1", "platform_name": "AeroVironment RQ-11B Raven"},
+                    "operational_constraints": {"min_turning_radius_m": 20.0, "nominal_cruising_speed_mps": 18.0},
+                    "technical_mission_specification": {
+                        "mission_type": "Tactical SAR",
+                        "recommended_flight_pattern": "Sector Search",
+                        "target_operational_altitude_m": 60.0,
+                    },
+                    "clarified_technical_prompt": "Fly SAR avoiding NFZ-Alpha.",
+                }
+            elif sys_msg.startswith("You are the Airspace Clarifier Agent"):
+                reply = _airspace_reply()
+            elif sys_msg.startswith("You are the Vehicle Clarifier Agent"):
+                reply = _vehicle_reply()
+            elif sys_msg.startswith("You are the Mission Clarifier Agent"):
+                captured["stage1_sys"].append(sys_msg)
+                reply = _mission_reply()
+            elif sys_msg.startswith("You are the Synthesis & Aggregator Clarifier Agent"):
+                captured["stage1_sys"].append(sys_msg)
+                reply = _synthesis_reply()
+            elif sys_msg.startswith("You are the UAV Simulation Parameter Generator Agent") or sys_msg.startswith(
+                "You are the Path Generation Agent"
+            ):
+                captured["stage2_sys"].append(sys_msg)
+                captured["stage2_user"].append(user_msg)
+                stage2_calls += 1
+                if stage2_calls < 3:
+                    reply = _nfz_failing_path_config()
+                else:
+                    reply = _passing_path_config()
+            elif sys_msg.startswith("You are the Error Diagnosis Agent"):
+                reply = {
+                    "error_category": "implementation_error",
+                    "route_to": "code_builder",
+                    "diagnosis_summary": "Segment crossed NFZ-Alpha.",
+                    "root_causes": ["CHORD CROSSING"],
+                    "corrective_guidance": "Relocate waypoints around NFZ-Alpha.",
+                }
+            elif sys_msg.startswith("You are the Mechanical Insight Agent"):
+                reply = {"overall_assessment": "PASS", "executive_summary": "Passed on attempt 3."}
+            else:
+                raise AssertionError(f"Unexpected agent call ({arch}): {sys_msg[:80]}")
+
+            return httpx.Response(200, json={"message": {"role": "assistant", "content": json.dumps(reply)}})
+
+        return mock_handler, captured
+
+    scenario = {"id": 11, "title": "Prior Attempts Memory", "prompt": "Perform SAR with 60% coverage."}
+    mcp_handler, mcp_cap = _run_mock_factory("mcp_sim")
+    emcp_handler, emcp_cap = _run_mock_factory("emcp_sim")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(mcp_handler)) as client:
+        mcp_res = await pipeline_main.run_pipeline(
+            scenario=scenario,
+            output_dir=tmp_path / "mcp_out",
+            save_visualization=False,
+            save_pdf=False,
+            max_iterations=4,
+            client=client,
+            pipeline="mcp_sim",
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(emcp_handler)) as client:
+        emcp_res = await pipeline_main.run_pipeline(
+            scenario=scenario,
+            output_dir=tmp_path / "emcp_out",
+            save_visualization=False,
+            save_pdf=False,
+            max_iterations=4,
+            client=client,
+            pipeline="emcp_sim",
+        )
+
+    assert mcp_res["total_iterations"] == 3 and mcp_res["stage_3_simulation_result"]["passed"] is True
+    assert emcp_res["total_iterations"] == 3 and emcp_res["stage_3_simulation_result"]["passed"] is True
+
+    for cap in (mcp_cap, emcp_cap):
+        assert any("min_coverage_area =" in s for s in cap["stage1_sys"])
+        assert "min_coverage_area =" in cap["stage2_user"][0]
+        assert "250,000 m^2" in cap["stage2_user"][0]
+        assert "PRIOR FAILED ATTEMPTS FOR THIS MISSION" not in cap["stage2_user"][0]
+        assert "PRIOR FAILED ATTEMPTS FOR THIS MISSION" in cap["stage2_user"][1]
+        assert '"attempt": 1' in cap["stage2_user"][1]
+        assert "PRIOR FAILED ATTEMPTS FOR THIS MISSION" in cap["stage2_user"][2]
+        assert '"attempt": 1' in cap["stage2_user"][2]
+        assert '"attempt": 2' in cap["stage2_user"][2]
+
+
+def test_arena_scaling_coverage_prompts_are_symmetric():
+    from agents.mcp_sim.agent_input_rewrite import INPUT_REWRITE_SYSTEM_PROMPT
+    from agents.mcp_sim.agent_input_clarifier import MISSION_MANAGER_SYSTEM_PROMPT
+    from agents.mcp_sim.agent_error_diagnosis import ERROR_DIAGNOSIS_SYSTEM_PROMPT
+    from agents.emcp_sim.agent_mission_clarifier import MISSION_CLARIFIER_SYSTEM_PROMPT
+    from agents.emcp_sim.agent_synthesis_aggregator import SYNTHESIS_AGGREGATOR_SYSTEM_PROMPT
+
+    assert "NFZ-Alpha" in INPUT_REWRITE_SYSTEM_PROMPT
+    assert "[20.0, 100.0]" in INPUT_REWRITE_SYSTEM_PROMPT
+    assert "211,600 m^2" in INPUT_REWRITE_SYSTEM_PROMPT
+    assert "ARENA COORDINATE & COVERAGE SCALING" in INPUT_REWRITE_SYSTEM_PROMPT
+    assert "UNSCALED COVERAGE TARGET" in ERROR_DIAGNOSIS_SYSTEM_PROMPT
+
+    for prompt in (
+        MISSION_MANAGER_SYSTEM_PROMPT,
+        MISSION_CLARIFIER_SYSTEM_PROMPT,
+        SYNTHESIS_AGGREGATOR_SYSTEM_PROMPT,
+    ):
+        assert "211,600 m^2" in prompt
+        assert "250,000 m^2" in prompt
+        assert "X<=165" in prompt
+        assert "65.0, 95.0" in prompt
+
+    assert "ALTITUDE, SWATH WIDTH & TOWER CLEARANCE" in INPUT_REWRITE_SYSTEM_PROMPT
+    assert "ALTITUDE VS SWATH & TOWER CLEARANCE" in ERROR_DIAGNOSIS_SYSTEM_PROMPT
+

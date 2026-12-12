@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 import json
 import math
 import os
@@ -572,6 +572,7 @@ class UAVSimulationAgent(BaseAgent):
             "configuration": config,
             "passed": report.passed,
             "report_summary": report.summary(),
+            "simulation_telemetry": report.to_telemetry_dict(),
             "trajectory_duration_s": round(report.trajectory_duration, 2),
             "total_samples": report.total_samples,
             "visualization_path": chart_path,

@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 import json
 import math
 import sys
@@ -16,6 +16,15 @@ for _dir in (_PROJECT_ROOT, _AGENTS_DIR, _EMCP_SIM_DIR):
 import httpx
 
 from agents.common.base_agent import BaseAgent
+from agents.common.stage2_validator import (
+    preflight_diagnose_config,
+    sanitize_domain_fields,
+)
+
+try:
+    from uav_sim.demo import get_environment_constraints
+except ImportError:
+    get_environment_constraints = None
 
 DEFAULT_LOG_PATH = _PROJECT_ROOT / "path_generation_output.txt"
 
@@ -24,26 +33,35 @@ Your responsibility is to ingest the unified mission specification from the Synt
 ENFORCE vehicle minimum turning radii, and generate a concrete sequence of 3D path segments and waypoints ready
 for execution by the Simulation Executor Agent (UAVSimulationAgent).
 
-### 3D SIMULATION ENVIRONMENT SPECIFICATIONS:
-- Environment Size: 500m x 500m local tactical coordinate system (X: 0 to 500m, Y: 0 to 500m).
-- Operational Geofence: X in [20, 480], Y in [20, 480], Z (altitude) in [20.0, 100.0] meters.
-- Terrain: Rolling DEM elevation between 15m and 35m.
+### 3D SIMULATION ENVIRONMENT LIMITS & PHYSICS:
+- Environment Size: 500m x 500m local Cartesian coordinate system (X: 0 to 500m, Y: 0 to 500m; +X = East, +Y = North).
+- Operational Geofence: X in [20, 480], Y in [20, 480], and Z (altitude) in [20.0, 100.0] meters.
+- Terrain: Rolling DEM elevation between ~15m and ~35m (mean ~20.4m).
 - Obstacles & No-Fly Zones:
-  * Communication Tower: X in [130, 170], Y in [130, 170], top altitude = 45.0m.
-  * Cargo Terminal: X in [280, 340], Y in [150, 210], top altitude = 28.0m.
-  * NFZ-Alpha (No-Fly Zone): Footprint X in [180, 260], Y in [260, 340], ceiling = 120.0m.
-- Trajectory Type: Strictly 'dubins' or 'bspline' ONLY (never 'linear'). Buffer distance: 8.0 to 12.0 meters.
+  * Communication Tower: Footprint X in [130, 170], Y in [130, 170], top altitude = 45.0m.
+  * Cargo Terminal: Footprint X in [280, 340], Y in [150, 210], top altitude = 28.0m.
+  * NFZ-Alpha (No-Fly Zone): Footprint X in [180, 260], Y in [260, 340], ceiling = 120.0m (area = 6,400 m^2).
+- Trajectory Types: Strictly 'dubins' or 'bspline' ONLY. Buffer distance must be satisfied around terrain and every obstacle/NFZ.
 
 ### RADIUS ENFORCEMENT & SEGMENT GENERATION RULES:
-1. ENFORCE TURNING RADII:
-   - Honor `operational_constraints.min_turning_radius_m` (e.g., ~15-25m for Raven, ~40-65m for ScanEagle, ~70-90m for Shadow).
-   - If using 'dubins', ensure consecutive waypoints have sufficient spacing (>= 1.5 * min_turning_radius_m on turns) and keep waypoints padded away from the [20, 480] geofence and NFZ-Alpha so Dubins arcs do not swing outside the geofence or into NFZ-Alpha.
-   - If using 'bspline' for dense grid sweeps or tight NFZ detours, subdivide straight legs (> 75m) with intermediate collinear waypoints and space parallel grid legs consistently with the turning radius, aligning endpoint `heading_deg` with the first/last segment travel direction.
-2. PATH SEGMENTS SEQUENCE:
+1. HEADING CONVENTION (CRITICAL — DO NOT USE COMPASS BEARINGS):
+   - `heading_deg` uses mathematical/Cartesian angles `atan2(dy, dx)`: **0.0 deg = +X (East)**, **90.0 deg = +Y (North)**, **180.0 / -180.0 deg = -X (West)**, **-90.0 / 270.0 deg = -Y (South)**.
+   - On a Northbound (+Y) leg, `heading_deg` MUST be `90.0`; on a Southbound (-Y) leg, `heading_deg` MUST be `-90.0`.
+2. ENFORCE TURNING RADII & TRAJECTORY KINEMATICS:
+   - Honor `operational_constraints.min_turning_radius_m` R and geofence `[20, 480] x [20, 480] x [20, 100]` limits.
+   - If using `'dubins'` with `trajectory_params.min_turn_radius = R`:
+     * Align `heading_deg` along each leg's travel vector `atan2(dy, dx)`.
+     * U-turns of radius R sweep R meters past turn vertices, so keep turn vertices at least R + clearance inside `[20, 480]` and space parallel U-turn tracks by `>= 2 * R` so turns remain inside the geofence.
+     * Avoid placing non-collinear transition/launch/egress segments shorter than `2 * R` with heading changes, as Dubins curves insert ~360-deg loops that can swing outside bounds or into NFZs.
+   - If using `'bspline'`:
+     * Subdivide long straight legs (> 75m) with intermediate collinear waypoints and match endpoint `heading_deg` to first/last leg directions (`atan2(dy, dx)`), because B-spline endpoint derivatives follow `heading_deg`.
+   - Keep all sampled trajectory arcs clear of NFZ-Alpha (`[180, 260] x [260, 340]`), Communication Tower (`[130, 170] x [130, 170]`, top 45m), Cargo Terminal (`[280, 340] x [150, 210]`, top 28m), and rolling terrain by at least `buffer_distance`.
+3. PATH SEGMENTS SEQUENCE:
    - Output an explicit ordered `path_segments` list connecting each waypoint i to i+1, specifying segment_type ('straight', 'turn_arc', 'dubins_turn', 'climb', 'orbit_arc'), enforced `turn_radius_m`, `length_m`, `start_heading_deg`, and `end_heading_deg`.
-3. PROPULSION, SENSOR & SEARCH AREA:
+4. PROPULSION, SENSOR & SEARCH AREA PHYSICS:
    - Map `uav_spec` (`name`, `capacity_wh`, `power_consumption_watts`, `reserve_ratio`) from the synthesized mission.
-   - Map `sensor` (`name`, `fov_degrees`) and `search_area` (`min_x`, `min_y`, `max_x`, `max_y`, `min_coverage_area`, `name`) avoiding infeasible 100% overlap over NFZ-Alpha.
+   - OpticalSensor projects a nadir square frustum of swath width `W = 2 * (z - z_ground) * tan(radians(fov_degrees) / 2)`.
+   - Choose `sensor.fov_degrees`, flight altitude `z`, sweep track spacing (`<= W`), and `search_area` (`min_x`, `min_y`, `max_x`, `max_y`, `min_coverage_area`, `name`) so the covered swath meets `min_coverage_area`, accounting for any unflyable NFZ-Alpha area inside `search_area`.
 
 STRICT OUTPUT SCHEMA (JSON ONLY):
 {
@@ -156,6 +174,84 @@ class PathGenerationAgent(BaseAgent):
     def _angle_diff_deg(a: float, b: float) -> float:
         """Shortest angular difference in degrees in [0, 180]."""
         return abs((a - b + 180.0) % 360.0 - 180.0)
+
+    @staticmethod
+    def _circular_mean_deg(a: float, b: float) -> float:
+        """Circular mean of two angles in degrees, returned in (-180, 180]."""
+        ar, br = math.radians(a), math.radians(b)
+        sx = math.cos(ar) + math.cos(br)
+        sy = math.sin(ar) + math.sin(br)
+        if math.hypot(sx, sy) < 1e-6:
+            return ((b + 180.0) % 360.0) - 180.0
+        return math.degrees(math.atan2(sy, sx))
+
+    def _repair_dubins_headings(self, waypoints: List[Dict[str, float]]) -> None:
+        """Detects compass-convention headings (0=N, 90=E) or severely misaligned headings (>75 deg)
+        on Dubins waypoints and converts/aligns them in-place to Cartesian angles (0=+X, 90=+Y)."""
+        n = len(waypoints)
+        if n < 2:
+            return
+
+        seg_dirs: List[Optional[float]] = []
+        for i in range(n - 1):
+            dx = waypoints[i + 1]["x"] - waypoints[i]["x"]
+            dy = waypoints[i + 1]["y"] - waypoints[i]["y"]
+            seg_dirs.append(math.degrees(math.atan2(dy, dx)) if math.hypot(dx, dy) > 1.0 else None)
+
+        ref_dirs: List[Optional[float]] = []
+        for i in range(n):
+            if i == 0:
+                ref_dirs.append(seg_dirs[0])
+            elif i == n - 1:
+                ref_dirs.append(seg_dirs[-1])
+            else:
+                hin = seg_dirs[i - 1]
+                hout = seg_dirs[i]
+                if hin is not None and hout is not None:
+                    ref_dirs.append(self._circular_mean_deg(hin, hout))
+                else:
+                    ref_dirs.append(hout if hout is not None else hin)
+
+        # Pass 1: Detect global compass-bearing convention (0 deg = North, 90 deg = East)
+        raw_errs: List[float] = []
+        compass_errs: List[float] = []
+        for wp, ref in zip(waypoints, ref_dirs):
+            if ref is None:
+                continue
+            raw_h = wp["heading_deg"]
+            compass_as_math = ((90.0 - raw_h + 180.0) % 360.0) - 180.0
+            raw_errs.append(self._angle_diff_deg(raw_h, ref))
+            compass_errs.append(self._angle_diff_deg(compass_as_math, ref))
+
+        if (
+            raw_errs
+            and max(raw_errs) > 75.0
+            and (sum(compass_errs) + 15.0 * len(compass_errs)) < sum(raw_errs)
+            and (sum(compass_errs) / len(compass_errs)) < 55.0
+        ):
+            for wp in waypoints:
+                converted = ((90.0 - wp["heading_deg"] + 180.0) % 360.0) - 180.0
+                wp["heading_deg"] = round(converted, 2)
+
+        # Pass 2: Fix any remaining severely misaligned headings (>75 deg off travel direction)
+        for i, wp in enumerate(waypoints):
+            ref = ref_dirs[i]
+            if ref is None:
+                continue
+            hdg = wp["heading_deg"]
+            if i == 0 or i == n - 1:
+                if self._angle_diff_deg(hdg, ref) > 75.0:
+                    wp["heading_deg"] = round(ref, 2)
+            else:
+                hin = seg_dirs[i - 1]
+                hout = seg_dirs[i]
+                if (
+                    hin is not None
+                    and hout is not None
+                    and self._angle_diff_deg(hdg, hin) > 75.0
+                    and self._angle_diff_deg(hdg, hout) > 75.0
+                ):
+                    wp["heading_deg"] = round(ref, 2)
 
     def _build_path_segments(
         self,
@@ -322,6 +418,8 @@ class PathGenerationAgent(BaseAgent):
                     seg_hdg_end = math.degrees(math.atan2(dy_end, dx_end))
                     if self._angle_diff_deg(clamped[-1]["heading_deg"], seg_hdg_end) > 60.0:
                         clamped[-1]["heading_deg"] = round(seg_hdg_end, 2)
+            elif traj_type == "dubins" and len(clamped) >= 2:
+                self._repair_dubins_headings(clamped)
 
         cfg["waypoints"] = clamped
 
@@ -367,37 +465,91 @@ class PathGenerationAgent(BaseAgent):
                 "name": rec_area.get("name", "Target Area"),
             }
 
-        return cfg
+        return sanitize_domain_fields(cfg, mission_source=synthesized_mission)
 
     async def generate_path(
         self,
         synthesized_mission: Dict[str, Any],
         error_feedback: Optional[Dict[str, Any]] = None,
         previous_config: Optional[Dict[str, Any]] = None,
+        environment_constraints: Optional[Dict[str, Any]] = None,
+        previous_attempts: Optional[List[Dict[str, Any]]] = None,
+        preflight_retries: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
         Generates a radius-enforced 3D trajectory, ordered path_segments, and
         full simulation configuration ready for UAVSimulationAgent.
         """
-        prompt = (
-            "Given the synthesized UAV mission specification below, enforce the vehicle's minimum turning radius "
-            "and generate a complete sequence of 3D waypoints, ordered path_segments, and simulation configuration "
-            "matching the 500m x 500m environment.\n"
-            "Ensure waypoints avoid NFZ-Alpha ([180, 260] x [260, 340]) and buildings, stay strictly inside "
-            "the geofence ([20, 480], Z in [20, 100]), and set trajectory_type strictly to 'dubins' or 'bspline'.\n\n"
-            f"SYNTHESIZED MISSION INPUT:\n{json.dumps(synthesized_mission, indent=2)}"
-        )
+        env_data = environment_constraints
+        if env_data is None and get_environment_constraints is not None:
+            try:
+                env_data = get_environment_constraints()
+            except Exception:
+                env_data = None
 
-        if error_feedback:
-            prompt += (
-                "\n\nPREVIOUS PATH/CONFIGURATION FAILED VALIDATION OR EXECUTION — FIX ALL REPORTED ISSUES:\n"
-                f"ERROR DIAGNOSIS:\n{json.dumps(error_feedback, indent=2)}"
+        def _build_prompt(fb: Optional[Dict[str, Any]], prev_cfg: Optional[Dict[str, Any]]) -> str:
+            p = (
+                "Given the synthesized UAV mission specification below, enforce the vehicle's minimum turning radius "
+                "and generate a complete sequence of 3D waypoints, ordered path_segments, and simulation configuration "
+                "matching the 500m x 500m simulation environment.\n"
+                "GEOMETRY & SENSOR PHYSICS RULES:\n"
+                "- Heading convention is mathematical Cartesian atan2(dy, dx): 0 deg = +X (East), 90 deg = +Y (North), "
+                "±180 deg = -X (West), -90/270 deg = -Y (South) — NOT compass bearings.\n"
+                "- Verify EVERY straight segment WP[i]->WP[i+1] AND curved turn arc stays clear of NFZ-Alpha "
+                "([180, 260] x [260, 340]) and buildings by at least buffer_distance; if any preliminary waypoint chord crosses "
+                "NFZ-Alpha, relocate/detour waypoints around it.\n"
+                "- For 'dubins' with turn radius R: U-turns swing R meters past turn vertices; keep vertices >= R clear of "
+                "[20, 480] geofence edges, keep parallel sweep track spacing >= 2*R, and avoid short (< 2*R) non-collinear stubs.\n"
+                "- For 'bspline': subdivide long straight legs (> 75m) and align endpoint heading_deg with leg direction.\n"
+                "- Sensor swath width is W = 2 * (z - z_ground) * tan(radians(fov_degrees) / 2), which INCREASES with altitude Z. "
+                "For >= 60% wide-area surveys, do NOT emit a sparse 4-waypoint outer perimeter loop or low Z<=55m passes across the 45m tower: "
+                "fly at Z in [65, 95]m (overflying the 45m Communication Tower cleanly while widening W) with sufficient multi-pass parallel legs "
+                "(e.g., N-S corridors on West X<=165 and East X>=275 connected at Y<=245 or Y>=355, or split E-W passes avoiding NFZ-Alpha) "
+                "spaced <= 0.85 * W apart, and set search_area.min_coverage_area = (target_coverage_pct / 100.0) * "
+                "((max_x - min_x) * (max_y - min_y) - overlapped_nfz_area) strictly using scaled [0, 500] arena coordinates "
+                "(NEVER copy unscaled real-world pi*r^2 areas in millions of m^2; 0 < min_coverage_area <= (max_x - min_x)*(max_y - min_y) <= 250,000 m^2).\n"
+                "- Keep all coordinates inside geofence X:[20, 480], Y:[20, 480], Z:[20, 100] and set trajectory_type strictly "
+                "to 'dubins' or 'bspline'.\n\n"
+                f"SYNTHESIZED MISSION INPUT:\n{json.dumps(synthesized_mission, indent=2)}"
             )
-            if previous_config:
-                prompt += f"\n\nPREVIOUS CONFIGURATION:\n{json.dumps(previous_config, indent=2)}"
+            if env_data is not None:
+                p += f"\n\nENVIRONMENT CONSTRAINTS & PHYSICS:\n{json.dumps(env_data, indent=2)}"
 
+            if fb:
+                p += (
+                    "\n\nPREVIOUS PATH/CONFIGURATION FAILED VALIDATION OR EXECUTION — FIX ALL REPORTED ISSUES:\n"
+                    f"ERROR DIAGNOSIS:\n{json.dumps(fb, indent=2)}"
+                )
+                if prev_cfg:
+                    p += f"\n\nPREVIOUS CONFIGURATION:\n{json.dumps(prev_cfg, indent=2)}"
+
+            if previous_attempts:
+                p += (
+                    "\n\nPRIOR FAILED ATTEMPTS FOR THIS MISSION (DO NOT REPEAT THESE WAYPOINTS OR VIOLATIONS — "
+                    "CHOOSE A GENUINELY DIFFERENT GEOMETRY):\n"
+                    f"{json.dumps(previous_attempts, indent=2)}"
+                )
+            return p
+
+        prompt = _build_prompt(error_feedback, previous_config)
         raw = await self.generate_response(prompt=prompt, enforce_json=True)
-        return self._enforce_radii_and_sanitize(raw, synthesized_mission)
+        best_cfg = self._enforce_radii_and_sanitize(raw, synthesized_mission)
+
+        retries = (0 if self.is_mocked_transport() else 1) if preflight_retries is None else max(0, int(preflight_retries))
+        if retries > 0:
+            best_pre = preflight_diagnose_config(best_cfg, env_constraints=env_data)
+            for _ in range(retries):
+                if best_pre["passed"]:
+                    break
+                retry_prompt = _build_prompt(best_pre["feedback"], best_cfg)
+                retry_raw = await self.generate_response(prompt=retry_prompt, enforce_json=True)
+                retry_cfg = self._enforce_radii_and_sanitize(retry_raw, synthesized_mission)
+                retry_pre = preflight_diagnose_config(retry_cfg, env_constraints=env_data)
+                if retry_pre["passed"] or retry_pre["violation_score"] < best_pre["violation_score"]:
+                    best_cfg = retry_cfg
+                    best_pre = retry_pre
+
+        return best_cfg
 
 
 async def _main():

@@ -1,8 +1,10 @@
-﻿import argparse
+import argparse
 import asyncio
 import json
+import re
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
@@ -28,6 +30,10 @@ from agents.emcp_sim import (
     SynthesisAggregatorAgent,
     PathGenerationAgent,
 )
+from agents.common.stage2_validator import (
+    compute_violation_score,
+    repair_config_deterministically,
+)
 from uav_sim.demo import get_environment_constraints
 
 SAMPLE_INPUTS_PATH = _PROJECT_ROOT / "sample_user_inputs.txt"
@@ -40,6 +46,42 @@ DEFAULT_BATCH_LOG = _PROJECT_ROOT / "batch_pipeline_summary.json"
 DEFAULT_EMCP_BATCH_LOG = _PROJECT_ROOT / "emcp_batch_pipeline_summary.json"
 DEFAULT_MAX_ITERATIONS = 20
 DEFAULT_LLM_MODEL = "gemma4:26b"
+
+
+def _sanitize_run_token(value: Any, fallback: str = "run") -> str:
+    """Sanitizes a string into a safe filesystem folder-name token."""
+    cleaned = re.sub(r"[^a-zA-Z0-9._-]+", "_", str(value or "").strip()).strip("._-")
+    return cleaned or fallback
+
+
+def create_run_output_dir(
+    base_output_dir: Path,
+    model_name: Optional[str] = None,
+    scenario_id: Optional[Any] = None,
+    is_batch: bool = False,
+) -> Path:
+    """
+    Creates and returns a unique per-run subdirectory inside base_output_dir so
+    each run's outputs are separated into their own folder.
+    """
+    base_output_dir.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    parts = ["run", timestamp]
+    if is_batch:
+        parts.append("batch")
+    elif scenario_id is not None:
+        parts.append(f"scenario_{_sanitize_run_token(scenario_id, 'unknown')}")
+    if model_name:
+        parts.append(_sanitize_run_token(str(model_name).replace(":", "_"), "model"))
+
+    base_name = "_".join(parts)
+    run_dir = base_output_dir / base_name
+    suffix = 1
+    while run_dir.exists():
+        run_dir = base_output_dir / f"{base_name}_{suffix}"
+        suffix += 1
+    run_dir.mkdir(parents=True, exist_ok=True)
+    return run_dir
 
 
 def normalize_pipeline_choice(choice: str) -> str:
@@ -123,6 +165,130 @@ def display_scenario_menu(scenarios: List[Dict[str, Any]], page_size: int = 35) 
     print("=" * 90)
 
 
+def _summarize_failed_attempt(
+    attempt: int,
+    sim_config: Dict[str, Any],
+    sim_result: Dict[str, Any],
+    diagnosis: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Builds a compact factual summary of a failed Stage 2 config and its simulation violation."""
+    waypoints_compact: List[List[float]] = []
+    for wp in sim_config.get("waypoints") or []:
+        if not isinstance(wp, dict):
+            continue
+        try:
+            waypoints_compact.append([
+                round(float(wp.get("x", 0.0)), 1),
+                round(float(wp.get("y", 0.0)), 1),
+                round(float(wp.get("z", 0.0)), 1),
+                round(float(wp.get("heading_deg", 0.0)), 1),
+            ])
+        except (TypeError, ValueError):
+            continue
+
+    violations: List[str] = []
+    traj_bounds = None
+    if sim_result.get("rejected"):
+        err = sim_result.get("error") or "Configuration rejected"
+        violations.append(str(err))
+    else:
+        telem = sim_result.get("simulation_telemetry")
+        if isinstance(telem, dict):
+            traj_bounds = telem.get("trajectory_bounds_m")
+            clr = telem.get("clearance")
+            if isinstance(clr, dict) and not clr.get("passed", True):
+                worst_obs = clr.get("worst_violations_by_obstacle") or {}
+                for obs_name, v in worst_obs.items():
+                    violations.append(
+                        f"clearance {obs_name}: dist={v.get('actual_distance')}m < req={v.get('required_distance')}m @ pos={v.get('position')}"
+                    )
+                if not worst_obs:
+                    violations.append(
+                        f"clearance min_overall={clr.get('min_overall_distance_m')}m < req={clr.get('required_buffer_m')}m"
+                    )
+            gf = telem.get("geofence")
+            if isinstance(gf, dict) and not gf.get("passed", True):
+                wb = gf.get("worst_breach") or {}
+                violations.append(
+                    f"geofence breach ({', '.join(wb.get('breached_axes') or [])}): margin={wb.get('margin_m')}m @ pos={wb.get('position')}"
+                )
+            eng = telem.get("energy")
+            if isinstance(eng, dict) and not eng.get("passed", True):
+                violations.append(
+                    f"energy final_soc={eng.get('final_soc_pct')}% < reserve={eng.get('reserve_target_pct')}%"
+                )
+            cov = telem.get("coverage")
+            if isinstance(cov, dict) and not cov.get("passed", True):
+                violations.append(
+                    f"coverage achieved={cov.get('coverage_percentage')}% < min={cov.get('min_passing_percentage')}%"
+                )
+
+    if not violations and isinstance(diagnosis, dict):
+        summary_text = diagnosis.get("diagnosis_summary")
+        if summary_text:
+            violations.append(str(summary_text))
+
+    tp = sim_config.get("trajectory_params") if isinstance(sim_config.get("trajectory_params"), dict) else {}
+    sa = sim_config.get("search_area") if isinstance(sim_config.get("search_area"), dict) else {}
+    sensor = sim_config.get("sensor") if isinstance(sim_config.get("sensor"), dict) else {}
+
+    summary: Dict[str, Any] = {
+        "attempt": attempt,
+        "trajectory_type": sim_config.get("trajectory_type"),
+        "min_turn_radius": tp.get("min_turn_radius") or sim_config.get("enforced_min_turn_radius_m"),
+        "fov_degrees": sensor.get("fov_degrees"),
+        "search_area": {
+            "min_x": sa.get("min_x"),
+            "min_y": sa.get("min_y"),
+            "max_x": sa.get("max_x"),
+            "max_y": sa.get("max_y"),
+            "min_coverage_area": sa.get("min_coverage_area"),
+        } if sa else None,
+        "waypoints_xyzh": waypoints_compact,
+        "violation_score": compute_violation_score(sim_result),
+        "violation_summary": "; ".join(violations) if violations else "Simulation constraints failed",
+    }
+    if traj_bounds is not None:
+        summary["trajectory_bounds"] = traj_bounds
+    return summary
+
+
+def _is_duplicate_attempt(sim_config: Dict[str, Any], failed_history: List[Dict[str, Any]]) -> Optional[int]:
+    """Returns prior attempt number if waypoints + trajectory_type essentially duplicate a failed attempt."""
+    wps = sim_config.get("waypoints") or []
+    traj = str(sim_config.get("trajectory_type") or "").strip().lower()
+    if not wps or not failed_history:
+        return None
+    cur_pts: List[List[float]] = []
+    for wp in wps:
+        if not isinstance(wp, dict):
+            continue
+        try:
+            cur_pts.append([float(wp.get("x", 0.0)), float(wp.get("y", 0.0)), float(wp.get("z", 0.0))])
+        except (TypeError, ValueError):
+            return None
+    if not cur_pts:
+        return None
+
+    for prev in failed_history:
+        if str(prev.get("trajectory_type") or "").strip().lower() != traj:
+            continue
+        prev_pts = prev.get("waypoints_xyzh") or []
+        if len(prev_pts) != len(cur_pts):
+            continue
+        max_delta = 0.0
+        for p1, p2 in zip(cur_pts, prev_pts):
+            if len(p2) < 3:
+                max_delta = 999.0
+                break
+            d = max(abs(p1[0] - p2[0]), abs(p1[1] - p2[1]), abs(p1[2] - p2[2]))
+            if d > max_delta:
+                max_delta = d
+        if max_delta < 2.0:
+            return int(prev.get("attempt", 0))
+    return None
+
+
 async def run_pipeline(
     scenario: Dict[str, Any],
     output_dir: Optional[Path] = None,
@@ -133,6 +299,7 @@ async def run_pipeline(
     pdf_output_dir: Optional[Path] = None,
     save_pdf: bool = True,
     pipeline: str = "mcp_sim",
+    create_run_folder: bool = True,
 ) -> Dict[str, Any]:
     """
     Executes the complete 6-agent pipeline with closed-loop error diagnosis & recovery:
@@ -143,7 +310,7 @@ async def run_pipeline(
        or parameter_error (-> Input Rewrite Agent -> Input Clarifier Agent).
     5. Input Rewrite Agent -> Revises mission/parameter input and resubmits to Input Clarifier Agent.
     6. Mechanical Insight Agent -> Generates an interpretable report explaining the simulation results
-       and compiles a formatted PDF report into MCP-SIM-Output.
+       and compiles a formatted PDF report into a dedicated run folder inside MCP-SIM-Output.
     """
     if normalize_pipeline_choice(pipeline) == "emcp_sim":
         return await run_emcp_pipeline(
@@ -155,6 +322,7 @@ async def run_pipeline(
             client=client,
             pdf_output_dir=pdf_output_dir,
             save_pdf=save_pdf,
+            create_run_folder=create_run_folder,
         )
 
     pipeline_start = time.perf_counter()
@@ -166,6 +334,19 @@ async def run_pipeline(
     sc_id = scenario.get("id")
     title = scenario.get("title", "Untitled")
     prompt = scenario.get("prompt", "")
+
+    base_pdf_dir = pdf_output_dir or (DEFAULT_PDF_OUTPUT_DIR if output_dir is None else out_dir)
+    run_pdf_dir = (
+        create_run_output_dir(
+            base_pdf_dir,
+            model_name=model_name,
+            scenario_id=sc_id,
+            is_batch=False,
+        )
+        if create_run_folder
+        else Path(base_pdf_dir)
+    )
+    run_pdf_dir.mkdir(parents=True, exist_ok=True)
 
     print("\n" + "#" * 90)
     print(f"  EXECUTING UAV PIPELINE: SCENARIO #{sc_id} - {title.upper()}")
@@ -186,6 +367,11 @@ async def run_pipeline(
     sim_result: Dict[str, Any] = {}
     builder_feedback: Optional[Dict[str, Any]] = None
     previous_config: Optional[Dict[str, Any]] = None
+    best_config: Optional[Dict[str, Any]] = None
+    best_score: float = float("inf")
+    failed_attempts_history: List[Dict[str, Any]] = []
+    consecutive_duplicates: int = 0
+    rewrite_count: int = 0
     need_clarify = True
     iteration_history: List[Dict[str, Any]] = []
 
@@ -209,6 +395,7 @@ async def run_pipeline(
                     "scenario_id": sc_id,
                     "title": title,
                     "iteration": attempt,
+                    "immutable_user_prompt": prompt,
                     "environment_constraints": env_constraints,
                 },
             )
@@ -237,7 +424,26 @@ async def run_pipeline(
             clarified_mission,
             error_feedback=builder_feedback,
             previous_config=previous_config,
+            environment_constraints=env_constraints,
+            previous_attempts=failed_attempts_history[-8:] or None,
         )
+
+        dup_attempt = _is_duplicate_attempt(sim_config, failed_attempts_history)
+        if dup_attempt is not None:
+            consecutive_duplicates += 1
+            if not param_agent.is_mocked_transport():
+                param_agent.set_sampling_options(temperature=0.35, seed=42 + attempt)
+                if consecutive_duplicates >= 2:
+                    sim_config, repairs = repair_config_deterministically(
+                        sim_config,
+                        mission_source=clarified_mission,
+                        env_constraints=env_constraints,
+                    )
+                    if repairs:
+                        print(f"[+] Deterministic Geometry Repair (stagnation={consecutive_duplicates}): {'; '.join(repairs)}")
+        else:
+            consecutive_duplicates = 0
+            param_agent.set_sampling_options(temperature=0.1, seed=None)
 
         waypoints = sim_config.get("waypoints", [])
         uav_spec_data = sim_config.get("uav_spec", {})
@@ -299,6 +505,11 @@ async def run_pipeline(
             iteration_history.append(attempt_record)
             break
 
+        attempt_score = compute_violation_score(sim_result)
+        if not rejected and attempt_score < best_score:
+            best_score = attempt_score
+            best_config = sim_config
+
         # If we have remaining attempts, invoke Error Diagnosis Agent (and Input Rewrite Agent if needed)
         if attempt < max_iterations:
             print("\n" + "=" * 90)
@@ -314,16 +525,37 @@ async def run_pipeline(
             attempt_record["diagnosis"] = diagnosis
             route_to = diagnosis.get("route_to", "input_rewrite")
 
+            if route_to == "input_rewrite" and rewrite_count >= 2 and not param_agent.is_mocked_transport():
+                route_to = "code_builder"
+                diagnosis = dict(diagnosis)
+                diagnosis["route_to"] = "code_builder"
+                diagnosis["error_category"] = "implementation_error"
+                diagnosis["corrective_guidance"] = (
+                    f"[Rewrite cap reached after {rewrite_count} rewrites; keeping clarified mission] "
+                    + str(diagnosis.get("corrective_guidance") or "")
+                )
+
             print(f"[+] Error Category        : {diagnosis.get('error_category')}")
             print(f"[+] Routing Decision      : {route_to}")
             print(f"[+] Diagnosis Summary     : {diagnosis.get('diagnosis_summary')}")
             print(f"[+] Corrective Guidance   : {diagnosis.get('corrective_guidance')}")
 
+            failed_attempts_history.append(
+                _summarize_failed_attempt(attempt, sim_config, sim_result, diagnosis)
+            )
+
             if route_to == "code_builder":
-                builder_feedback = diagnosis
-                previous_config = sim_config
+                builder_feedback = dict(diagnosis)
+                if dup_attempt is not None:
+                    builder_feedback["corrective_guidance"] = (
+                        f"STAGNATION WARNING: Attempt {attempt} repeated the same waypoints as failed Attempt {dup_attempt}. "
+                        "You MUST change waypoint coordinates/headings/altitude or switch trajectory geometry. "
+                        + str(builder_feedback.get("corrective_guidance") or "")
+                    )
+                previous_config = best_config or sim_config
                 need_clarify = False
             else:
+                rewrite_count += 1
                 print("\n" + "=" * 90)
                 print(" RECOVERY: Input Rewrite Agent (Revising Input for Clarifier)")
                 print("=" * 90)
@@ -335,11 +567,13 @@ async def run_pipeline(
                     diagnosis=diagnosis,
                     report_summary=sim_result.get("report_summary"),
                     environment_constraints=env_constraints,
+                    simulation_telemetry=sim_result.get("simulation_telemetry"),
+                    immutable_original_prompt=prompt,
                 )
                 attempt_record["rewrite"] = rewrite_result
                 current_prompt = rewrite_result["revised_prompt"]
                 builder_feedback = None
-                previous_config = None
+                previous_config = best_config
                 need_clarify = True
 
                 print(f"[+] Revision Summary      : {rewrite_result.get('revision_summary')}")
@@ -420,23 +654,27 @@ async def run_pipeline(
     # Compile Mechanical Insight PDF Report
     pdf_report_path: Optional[str] = None
     if save_pdf:
-        target_pdf_dir = pdf_output_dir or (DEFAULT_PDF_OUTPUT_DIR if output_dir is None else out_dir)
         try:
-            pdf_file = insight_agent.compile_pdf_report(pipeline_output, output_dir=target_pdf_dir)
+            pdf_file = insight_agent.compile_pdf_report(pipeline_output, output_dir=run_pdf_dir)
             pdf_report_path = str(pdf_file.resolve())
             print(f"\n[+] Mechanical Insight PDF Saved  : {pdf_report_path}")
         except Exception as e:
             print(f"[!] Warning: Could not compile Mechanical Insight PDF: {e}")
 
     pipeline_output["pdf_report_path"] = pdf_report_path
+    pipeline_output["run_output_dir"] = str(run_pdf_dir.resolve())
 
-    # Save to JSON log
-    try:
-        with open(DEFAULT_PIPELINE_LOG, "w", encoding="utf-8") as f:
-            json.dump(pipeline_output, f, indent=2)
-        print(f"[+] Full pipeline output saved to : {DEFAULT_PIPELINE_LOG.resolve()}")
-    except Exception as e:
-        print(f"[!] Warning: Could not write pipeline log: {e}")
+    # Save to JSON log (both default root log and inside the per-run folder when standalone)
+    log_targets = [DEFAULT_PIPELINE_LOG]
+    if create_run_folder:
+        log_targets.append(run_pdf_dir / DEFAULT_PIPELINE_LOG.name)
+    for log_path in log_targets:
+        try:
+            with open(log_path, "w", encoding="utf-8") as f:
+                json.dump(pipeline_output, f, indent=2)
+            print(f"[+] Full pipeline output saved to : {log_path.resolve()}")
+        except Exception as e:
+            print(f"[!] Warning: Could not write pipeline log ({log_path}): {e}")
 
     cleaned_files = cleanup_run_output_files(
         output_dir=out_dir,
@@ -459,6 +697,7 @@ async def run_emcp_pipeline(
     client: Optional[httpx.AsyncClient] = None,
     pdf_output_dir: Optional[Path] = None,
     save_pdf: bool = True,
+    create_run_folder: bool = True,
 ) -> Dict[str, Any]:
     """
     Executes the eMCP-SIM 9-agent pipeline with parallel clarifiers, conflict synthesis,
@@ -482,6 +721,19 @@ async def run_emcp_pipeline(
     sc_id = scenario.get("id")
     title = scenario.get("title", "Untitled")
     prompt = scenario.get("prompt", "")
+
+    base_pdf_dir = pdf_output_dir or (DEFAULT_EMCP_PDF_OUTPUT_DIR if output_dir is None else out_dir)
+    run_pdf_dir = (
+        create_run_output_dir(
+            base_pdf_dir,
+            model_name=model_name,
+            scenario_id=sc_id,
+            is_batch=False,
+        )
+        if create_run_folder
+        else Path(base_pdf_dir)
+    )
+    run_pdf_dir.mkdir(parents=True, exist_ok=True)
 
     print("\n" + "#" * 90)
     print(f"  EXECUTING eMCP-SIM PIPELINE: SCENARIO #{sc_id} - {title.upper()}")
@@ -511,6 +763,11 @@ async def run_emcp_pipeline(
     sim_result: Dict[str, Any] = {}
     builder_feedback: Optional[Dict[str, Any]] = None
     previous_config: Optional[Dict[str, Any]] = None
+    best_config: Optional[Dict[str, Any]] = None
+    best_score: float = float("inf")
+    failed_attempts_history: List[Dict[str, Any]] = []
+    consecutive_duplicates: int = 0
+    rewrite_count: int = 0
     need_clarify = True
     iteration_history: List[Dict[str, Any]] = []
 
@@ -530,6 +787,7 @@ async def run_emcp_pipeline(
                 "scenario_id": sc_id,
                 "title": title,
                 "iteration": attempt,
+                "immutable_user_prompt": prompt,
                 "environment_constraints": env_constraints,
             }
             print("-> Running Airspace, Vehicle, and Mission Clarifier Agents in parallel...")
@@ -593,7 +851,26 @@ async def run_emcp_pipeline(
             synthesized_mission=synthesized_mission,
             error_feedback=builder_feedback,
             previous_config=previous_config,
+            environment_constraints=env_constraints,
+            previous_attempts=failed_attempts_history[-8:] or None,
         )
+
+        dup_attempt = _is_duplicate_attempt(sim_config, failed_attempts_history)
+        if dup_attempt is not None:
+            consecutive_duplicates += 1
+            if not path_agent.is_mocked_transport():
+                path_agent.set_sampling_options(temperature=0.35, seed=42 + attempt)
+                if consecutive_duplicates >= 2:
+                    sim_config, repairs = repair_config_deterministically(
+                        sim_config,
+                        mission_source=synthesized_mission,
+                        env_constraints=env_constraints,
+                    )
+                    if repairs:
+                        print(f"[+] Deterministic Geometry Repair (stagnation={consecutive_duplicates}): {'; '.join(repairs)}")
+        else:
+            consecutive_duplicates = 0
+            path_agent.set_sampling_options(temperature=0.1, seed=None)
 
         waypoints = sim_config.get("waypoints", [])
         segments = sim_config.get("path_segments", [])
@@ -656,6 +933,11 @@ async def run_emcp_pipeline(
             iteration_history.append(attempt_record)
             break
 
+        attempt_score = compute_violation_score(sim_result)
+        if not rejected and attempt_score < best_score:
+            best_score = attempt_score
+            best_config = sim_config
+
         # Closed-loop recovery using reused ErrorDiagnosisAgent and InputRewriteAgent
         if attempt < max_iterations:
             print("\n" + "=" * 90)
@@ -671,16 +953,37 @@ async def run_emcp_pipeline(
             attempt_record["diagnosis"] = diagnosis
             route_to = diagnosis.get("route_to", "input_rewrite")
 
+            if route_to == "input_rewrite" and rewrite_count >= 2 and not path_agent.is_mocked_transport():
+                route_to = "code_builder"
+                diagnosis = dict(diagnosis)
+                diagnosis["route_to"] = "code_builder"
+                diagnosis["error_category"] = "implementation_error"
+                diagnosis["corrective_guidance"] = (
+                    f"[Rewrite cap reached after {rewrite_count} rewrites; keeping synthesized mission] "
+                    + str(diagnosis.get("corrective_guidance") or "")
+                )
+
             print(f"[+] Error Category        : {diagnosis.get('error_category')}")
             print(f"[+] Routing Decision      : {route_to}")
             print(f"[+] Diagnosis Summary     : {diagnosis.get('diagnosis_summary')}")
             print(f"[+] Corrective Guidance   : {diagnosis.get('corrective_guidance')}")
 
+            failed_attempts_history.append(
+                _summarize_failed_attempt(attempt, sim_config, sim_result, diagnosis)
+            )
+
             if route_to == "code_builder":
-                builder_feedback = diagnosis
-                previous_config = sim_config
+                builder_feedback = dict(diagnosis)
+                if dup_attempt is not None:
+                    builder_feedback["corrective_guidance"] = (
+                        f"STAGNATION WARNING: Attempt {attempt} repeated the same waypoints as failed Attempt {dup_attempt}. "
+                        "You MUST change waypoint coordinates/headings/altitude or switch trajectory geometry. "
+                        + str(builder_feedback.get("corrective_guidance") or "")
+                    )
+                previous_config = best_config or sim_config
                 need_clarify = False
             else:
+                rewrite_count += 1
                 print("\n" + "=" * 90)
                 print(" RECOVERY: Input Rewrite Agent (Revising Input for Parallel Clarifiers)")
                 print("=" * 90)
@@ -692,11 +995,13 @@ async def run_emcp_pipeline(
                     diagnosis=diagnosis,
                     report_summary=sim_result.get("report_summary"),
                     environment_constraints=env_constraints,
+                    simulation_telemetry=sim_result.get("simulation_telemetry"),
+                    immutable_original_prompt=prompt,
                 )
                 attempt_record["rewrite"] = rewrite_result
                 current_prompt = rewrite_result["revised_prompt"]
                 builder_feedback = None
-                previous_config = None
+                previous_config = best_config
                 need_clarify = True
 
                 print(f"[+] Revision Summary      : {rewrite_result.get('revision_summary')}")
@@ -780,22 +1085,26 @@ async def run_emcp_pipeline(
 
     pdf_report_path: Optional[str] = None
     if save_pdf:
-        target_pdf_dir = pdf_output_dir or (DEFAULT_EMCP_PDF_OUTPUT_DIR if output_dir is None else out_dir)
         try:
-            pdf_file = insight_agent.compile_pdf_report(pipeline_output, output_dir=target_pdf_dir)
+            pdf_file = insight_agent.compile_pdf_report(pipeline_output, output_dir=run_pdf_dir)
             pdf_report_path = str(pdf_file.resolve())
             print(f"\n[+] Mechanical Insight PDF Saved  : {pdf_report_path}")
         except Exception as e:
             print(f"[!] Warning: Could not compile Mechanical Insight PDF: {e}")
 
     pipeline_output["pdf_report_path"] = pdf_report_path
+    pipeline_output["run_output_dir"] = str(run_pdf_dir.resolve())
 
-    try:
-        with open(DEFAULT_EMCP_PIPELINE_LOG, "w", encoding="utf-8") as f:
-            json.dump(pipeline_output, f, indent=2)
-        print(f"[+] Full eMCP-SIM output saved to : {DEFAULT_EMCP_PIPELINE_LOG.resolve()}")
-    except Exception as e:
-        print(f"[!] Warning: Could not write eMCP-SIM pipeline log: {e}")
+    log_targets = [DEFAULT_EMCP_PIPELINE_LOG]
+    if create_run_folder:
+        log_targets.append(run_pdf_dir / DEFAULT_EMCP_PIPELINE_LOG.name)
+    for log_path in log_targets:
+        try:
+            with open(log_path, "w", encoding="utf-8") as f:
+                json.dump(pipeline_output, f, indent=2)
+            print(f"[+] Full eMCP-SIM output saved to : {log_path.resolve()}")
+        except Exception as e:
+            print(f"[!] Warning: Could not write eMCP-SIM pipeline log ({log_path}): {e}")
 
     cleaned_files = cleanup_run_output_files(
         output_dir=out_dir,
@@ -826,9 +1135,20 @@ async def run_all_scenarios(
     scenario_list = scenarios if scenarios is not None else load_sample_inputs()
     total = len(scenario_list)
 
+    default_pdf_base = (
+        DEFAULT_EMCP_PDF_OUTPUT_DIR if normalized_pipeline == "emcp_sim" else DEFAULT_PDF_OUTPUT_DIR
+    )
+    base_pdf_dir = pdf_output_dir or (default_pdf_base if output_dir is None else Path(output_dir))
+    batch_run_dir = create_run_output_dir(
+        Path(base_pdf_dir),
+        model_name=model_name,
+        is_batch=True,
+    )
+
     batch_start = time.perf_counter()
     print("\n" + "=" * 90)
     print(f" BATCH EXECUTION ({arch_label}): RUNNING ALL {total} SCENARIOS CONSECUTIVELY")
+    print(f" Run Output Folder: {batch_run_dir.resolve()}")
     print("=" * 90)
 
     results: List[Dict[str, Any]] = []
@@ -844,9 +1164,10 @@ async def run_all_scenarios(
                 max_iterations=max_iterations,
                 model_name=model_name,
                 client=client,
-                pdf_output_dir=pdf_output_dir,
+                pdf_output_dir=batch_run_dir,
                 save_pdf=save_pdf,
                 pipeline=normalized_pipeline,
+                create_run_folder=False,
             )
             results.append(res)
         except Exception as exc:
@@ -859,6 +1180,7 @@ async def run_all_scenarios(
                 "execution_time_s": 0.0,
                 "stage_3_simulation_result": {"status": "ERROR", "passed": False, "rejected": True, "error": str(exc)},
                 "pdf_report_path": None,
+                "run_output_dir": str(batch_run_dir.resolve()),
             })
 
     batch_elapsed = round(time.perf_counter() - batch_start, 2)
@@ -881,18 +1203,20 @@ async def run_all_scenarios(
     summary_payload = {
         "pipeline_architecture": arch_label,
         "model_name": model_name,
+        "run_output_dir": str(batch_run_dir.resolve()),
         "total_scenarios": len(results),
         "passed_count": passed_count,
         "failed_count": failed_count,
         "total_execution_time_s": batch_elapsed,
         "results": results,
     }
-    try:
-        with open(batch_log, "w", encoding="utf-8") as f:
-            json.dump(summary_payload, f, indent=2)
-        print(f"[+] Batch summary saved to: {batch_log.resolve()}")
-    except Exception as e:
-        print(f"[!] Warning: Could not write batch summary log: {e}")
+    for log_path in (batch_log, batch_run_dir / batch_log.name):
+        try:
+            with open(log_path, "w", encoding="utf-8") as f:
+                json.dump(summary_payload, f, indent=2)
+            print(f"[+] Batch summary saved to: {log_path.resolve()}")
+        except Exception as e:
+            print(f"[!] Warning: Could not write batch summary log ({log_path}): {e}")
 
     return results
 
